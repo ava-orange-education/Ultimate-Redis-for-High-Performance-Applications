@@ -1,0 +1,760 @@
+Chapter 6
+
+####################################################################################################################################
+Installing Datadog Agent on macOS
+# Step 1: Execute this on your macOS terminal to install the Datadog Agent
+DD_API_KEY=573785fdae9fa9a55d7e5c465a2d02bc DD_SITE="datadoghq.eu" bash -c "$(curl -L https://install.datadoghq.com/scripts/install_mac_os.sh)"
+
+# Note: Alternatively, you can download the .DMG installer from Datadog website and install manually if you prefer GUI.
+
+# Step 2: Start the Datadog Agent
+sudo datadog-agent start
+
+# Step 3: Verify that the Datadog Agent is running
+datadog-agent status
+
+# Step 4: Launch the Datadog GUI (macOS-specific feature)
+datadog-agent launch-gui
+
+# Step 5: Open the GUI in your browser and verify connectivity
+# Use this URL in browser:
+# http://localhost:5002/
+
+Enable Redis Integration
+# Step 6.1: Navigate to the Redis integration config folder
+cd /opt/datadog-agent/etc/conf.d/redisdb.d/
+
+# Step 6.2: Copy the example config to create actual configuration
+sudo cp conf.yaml.example conf.yaml
+
+# Step 6.3: Edit conf.yaml with Redis connection details
+# File: /opt/datadog-agent/etc/conf.d/redisdb.d/conf.yaml
+instances:
+  - host: "127.0.0.1"       # Redis server host
+    port: 6379              # Redis server port
+    password: ""            # Provide password if Redis is secured
+    db: 0                   # Redis DB number to monitor
+
+
+Enable Logging in Datadog Agent
+
+# Step 7: Open the main agent configuration file
+# File location:
+open ~/.datadog-agent/datadog.yaml
+
+# Step 8: Inside datadog.yaml, ensure this line is present and set to true
+logs_enabled: true
+
+Restart the Datadog Agent
+# Step 9: Restart the agent to apply changes
+sudo datadog-agent stop
+sudo datadog-agent start
+
+Verify Redis Integration via GUI
+# Step 10: In the Datadog Agent GUI (http://localhost:5002/)
+# Go to: check_summary
+# Look for the check named: redisdb
+# Status should show: OK
+
+Final Dashboard Steps in Datadog Portal
+# Step 11: Open https://app.datadoghq.eu/
+# Go to: Integrations > Redis > Install Integration
+# Then go to: Dashboards > Dashboard Lists > Redis
+# You will see:
+# - Memory usage
+# - Command execution rates
+# - Keyspace hits and misses
+# - Connected clients
+
+####################################################################################################################################
+Installing Datadog Agent on Ubuntu
+
+# Step 1: Update system packages (Ubuntu)
+sudo apt-get update
+
+# Step 2: Install the Datadog Agent using your API key
+# Replace DD_API_KEY with your own from https://app.datadoghq.eu/account/settings#api
+DD_API_KEY=573785fdae9fa9a55d7e5c465a2d02bc DD_SITE="datadoghq.eu" bash -c "$(curl -L https://install.datadoghq.com/scripts/install_script_agent7.sh)"
+# Note: Change DD_SITE to "datadoghq.com", "datadoghq.eu", etc., based on your region
+
+# Step 3: Check if the Datadog Agent is running
+sudo systemctl status datadog-agent
+
+# Step 4: Enable Datadog Agent to start on boot
+sudo systemctl enable datadog-agent
+
+View Datadog Metrics via Web Interface
+# Step 5: Go to https://app.datadoghq.eu/
+# Navigate to: Infrastructure > Hosts
+# Click on your Ubuntu machine to see metrics like:
+# - CPU usage
+# - Memory utilization
+# - Disk activity
+# - Network performance
+
+Adding Local Redis on Ubuntu to Datadog Monitoring
+# Step 1: Ensure Redis is installed and running
+redis-cli ping
+# Expected Output: PONG
+
+# Step 2: Check Datadog Agent status
+sudo systemctl status datadog-agent
+
+# Step 3: Navigate to Redis integration folder in Datadog Agent
+cd /etc/datadog-agent/conf.d/redisdb.d
+
+# Step 4: Copy the example config and rename it
+sudo cp conf.yaml.example conf.yaml
+
+# Step 5: Edit the conf.yaml file to set Redis parameters
+sudo vim conf.yaml
+
+# Paste the following configuration into conf.yaml:
+instances:
+  - host: "127.0.0.1"
+    port: 6379
+    password: ""    # Leave blank if Redis has no password
+    db: 0           # Default Redis DB
+
+# Save and exit vim (press CTRL+X, then Y, then Enter)
+
+# Step 6: Restart the Datadog Agent to apply changes
+sudo systemctl restart datadog-agent
+
+# Step 7: Check Redis metrics are being collected
+sudo datadog-agent status
+
+# Look for: redisdb
+# Status should be OK and metrics should appear
+
+####################################################################################################################################
+Installing Datadog Agent on CentOS
+
+# Step 1: Update system packages (CentOS)
+sudo yum update -y
+
+# Step 2 & 3: Install Datadog Agent using your API key
+# Replace DD_API_KEY with your actual key from https://app.datadoghq.eu/account/settings#api
+
+DD_API_KEY=573785fdae9fa9a55d7e5c465a2d02bc DD_SITE="datadoghq.eu" bash -c "$(curl -L https://install.datadoghq.com/scripts/install_script_agent7.sh)"
+
+
+# Step 4: Check if the Datadog Agent is running
+sudo systemctl status datadog-agent
+
+# Step 5: Enable Datadog Agent to start on boot
+sudo systemctl enable datadog-agent
+
+View Datadog Metrics via Web Interface
+
+# Step 6: Go to https://app.datadoghq.eu/
+# Navigate to: Infrastructure > Hosts
+# Click on your CentOS host to view metrics like:
+# - CPU usage
+# - Memory utilization
+# - Disk activity
+# - Network performance
+
+Connecting Datadog Agent Installed on CentOS to Redis
+
+# Step 1: Check Redis is running
+redis-cli ping
+# Expected Output: PONG
+
+# Step 2: Go to the Redis integration config directory
+cd /etc/datadog-agent/conf.d/redisdb.d
+
+# Step 3: Copy the example config and rename it
+sudo cp conf.yaml.example conf.yaml
+
+# Step 4: Edit the configuration file to monitor local Redis
+sudo vim conf.yaml
+
+# Inside conf.yaml, use the following configuration:
+
+instances:
+  - host: "127.0.0.1"
+    port: 6379
+    password: ""    # Leave blank if Redis has no password
+    db: 0           # Default Redis DB
+
+# Save and exit vim (press ESC, then type :wq and press Enter)
+
+# Step 5: Restart the Datadog Agent
+sudo systemctl restart datadog-agent
+
+# Step 6: Check Redis metrics are being collected
+sudo datadog-agent status
+
+# Look for: redisdb
+# Status should be OK and metrics should appear
+
+View Redis Metrics in Datadog Dashboard
+# Step 7: Log in to https://app.datadoghq.eu/
+# Go to Infrastructure > Redis
+# Click your CentOS Redis instance to view:
+# - Memory usage
+# - Keyspace stats
+# - Commands per second
+# - Connected clients
+
+####################################################################################################################################
+ Installing Datadog Agent on Windows
+
+
+ # Step 1: Download the Datadog Agent for Windows
+# Go to: https://app.datadoghq.eu/account/settings#agent
+# Select: Windows
+# Click: "Download Agent" button
+
+
+# Step 2: Install the Agent
+# Locate the downloaded .msi file and double-click it
+# Follow on-screen steps:
+# - Accept License Agreement
+# - Choose default install location
+# - Proceed to install
+# Note: You can also install using PowerShell (optional)
+
+
+
+# Step 3: Enter API Key when prompted during installation
+# Example:
+# API Key: 573785fdae9fa9a55d7e5c465a2d02bc
+# (Replace this with your actual API Key from https://app.datadoghq.eu/account/settings#api)
+
+# Step 4: Select services to enable during install
+# System Metrics
+# Log Collection (recommended)
+# Network Monitoring (optional)
+# Click "Install" to proceed
+
+# Step 5: Verify installation
+# Open your browser and go to:
+http://localhost:5002/
+# If connected successfully, you'll see Datadog Agent GUI with status info
+
+
+Redis Integration with Datadog Agent on Windows
+# Step 1: Navigate to Redis integration configuration directory
+cd "C:\ProgramData\Datadog\conf.d\redisdb.d"
+
+# Step 2: Copy the example config file
+copy conf.yaml.example conf.yaml
+
+# Step 3: Open the config file in Notepad (or any editor)
+notepad conf.yaml
+
+# Paste the following content in conf.yaml
+
+instances:
+  - host: "127.0.0.1"       # Redis server host
+    port: 6379              # Redis server port
+    password: ""            # Leave empty if no password set
+    db: 0                   # Redis database number
+
+# Step 4: Save and close the file
+
+# Step 5: Restart the Datadog Agent to apply changes
+net stop datadogagent
+net start datadogagent
+
+# OR restart using Datadog Agent Manager from system tray
+
+# Step 6: View Redis Metrics in Datadog
+# Go to: https://app.datadoghq.eu/
+# Navigate to: Infrastructure > Redis
+# Select: Your Windows Redis instance
+# You’ll see metrics like:
+# - Memory usage
+# - Keyspace hits/misses
+# - Connected clients
+
+
+####################################################################################################################################
+Elasticsearch, Logstash, Kibana (ELK) Stack
+
+####################################################################################################################################
+Installing ELK Stack on macOS
+
+# macOS: Install Elasticsearch
+
+# Download from: https://www.elastic.co/downloads/elasticsearch
+# Choose based on architecture: Apple Silicon (AArch64) or Intel (x86_64)
+
+# Navigate to Elasticsearch folder
+cd ~/Downloads/elasticsearch-8.17.2/bin/
+
+# Start Elasticsearch
+./elasticsearch
+
+
+
+# macOS: Fix "jdk cannot be opened..." error
+# If blocked by macOS security:
+
+# Option 1: Allow from Privacy & Security
+# System Preferences → Privacy & Security → Allow Anyway
+
+# Option 2: Remove quarantine attribute
+xattr -d com.apple.quarantine jdk.app
+
+# macOS: Verify Elasticsearch is running
+# Open in browser:
+http://localhost:9200
+
+# Default user:
+# Username: elastic
+# Password: (copy from terminal output)
+# OR reset password:
+./elasticsearch-reset-password -u elastic
+
+# macOS: Install Homebrew (if not installed)
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+# Add brew to PATH
+export PATH=/opt/homebrew/bin:$PATH
+
+# Check brew version
+brew --version
+
+# macOS: Install Logstash
+brew tap elastic/tap
+brew install logstash
+
+# Verify installation
+logstash --version
+
+# macOS: Install Kibana
+brew install elastic/tap/kibana-full
+
+# Start Kibana
+brew services start elastic/tap/kibana-full
+
+# Access from browser:
+http://localhost:5601
+
+
+# macOS: Modify Elasticsearch credentials in Kibana config (if needed)
+# Edit config file:
+
+elasticsearch.username = elastic 
+elasticsearch.password = your-password
+
+# OR disable security in elasticsearch.yml:
+xpack.security.enabled: false
+
+# Restart Elasticsearch
+
+
+Redis to ELK Pipeline – macOS
+
+
+# macOS: Create Logstash config file
+vim redis_to_elk.conf
+
+# redis_to_elk.conf content:
+
+input {
+  redis {
+    host => "127.0.0.1"
+    port => 6379
+    data_type => "list"
+    key => "logstash"
+  }
+}
+
+output {
+  elasticsearch {
+    hosts => ["http://localhost:9200"]
+    index => "redis-logs-%{+YYYY.MM.dd}"
+  }
+
+  stdout { codec => rubydebug }
+}
+
+# macOS: Push sample log data into Redis
+redis-cli LPUSH logstash '{"message":"Redis to ELK test", "level":"info", "timestamp":"2025-03-23T10:00:00"}'
+
+# macOS: Start Logstash with the Redis config
+logstash -f redis_to_elk.conf
+
+macOS: View Redis Logs in Kibana
+1. Open: http://localhost:5601
+2. Go to: Management → Stack Management → Index Patterns
+3. Create: redis-logs-*
+4. Choose time field: timestamp (if available)
+5. Navigate to: Discover tab to view live logs
+
+
+####################################################################################################################################
+Installing ELK on Ubuntu
+
+
+# Ubuntu: Import Elasticsearch GPG Key
+curl -fsSL https://artifacts.elastic.co/GPG-KEY-elasticsearch | sudo gpg --dearmor -o /usr/share/keyrings/elasticsearch-keyring.gpg
+
+
+# Ubuntu: Add Elasticsearch APT Source
+echo "deb [signed-by=/usr/share/keyrings/elastic.gpg] https://artifacts.elastic.co/packages/7.x/apt stable main" | sudo tee -a /etc/apt/sources.list.d/elastic-7.x.list
+
+# Ubuntu: Update Package Index
+sudo apt update
+
+# Ubuntu: Install Elasticsearch
+sudo apt install elasticsearch
+
+# Ubuntu: Configure Elasticsearch
+sudo vim /etc/elasticsearch/elasticsearch.yml
+
+# Add inside config:
+network.host: localhost
+
+# Ubuntu: Start and Enable Elasticsearch
+sudo systemctl start elasticsearch
+sudo systemctl status elasticsearch
+sudo systemctl enable elasticsearch
+
+# Ubuntu: Test Elasticsearch API
+curl -X GET 'http://localhost:9200'
+
+# Ubuntu: Install Logstash
+
+# Download and import public GPG key
+wget -qO - https://artifacts.elastic.co/GPG-KEY-elasticsearch | sudo gpg --dearmor -o /usr/share/keyrings/elastic-keyring.gpg
+
+# Install transport-https if needed
+sudo apt-get install apt-transport-https
+
+# Add Logstash APT repository
+echo "deb [signed-by=/usr/share/keyrings/elastic-keyring.gpg] https://artifacts.elastic.co/packages/8.x/apt stable main" | sudo tee -a /etc/apt/sources.list.d/elastic-8.x.list
+
+# Update and install Logstash
+sudo apt-get update
+sudo apt-get install logstash
+
+# Enable Logstash at boot
+sudo systemctl status logstash
+sudo systemctl enable logstash
+
+
+# Ubuntu: Install Kibana
+
+# Import GPG key (if not already)
+wget -qO - https://artifacts.elastic.co/GPG-KEY-elasticsearch | sudo gpg --dearmor -o /usr/share/keyrings/elasticsearch-keyring.gpg
+
+# Install transport-https if needed
+sudo apt-get install apt-transport-https
+
+# Add Kibana APT source
+echo "deb [signed-by=/usr/share/keyrings/elasticsearch-keyring.gpg] https://artifacts.elastic.co/packages/8.x/apt stable main" | sudo tee /etc/apt/sources.list.d/elastic-8.x.list
+
+# Ubuntu: Install and Start Kibana
+sudo apt-get update 
+sudo apt-get install kibana
+
+sudo systemctl start kibana
+sudo systemctl enable kibana
+sudo systemctl status kibana
+
+# Ubuntu: Access Kibana
+# In your browser:
+http://localhost:5601
+
+
+Configure Logstash to Collect Redis Logs
+# Ubuntu: Create Redis Logstash Config
+cd /etc/logstash/conf.d/
+sudo vim redis.conf
+
+
+# redis.conf content:
+
+input {
+  redis {
+    host => "127.0.0.1"
+    port => 6379
+    data_type => "list"
+    key => "logstash"
+  }
+}
+
+filter {
+  json {
+    source => "message"
+  }
+}
+
+output {
+  elasticsearch {
+    hosts => ["http://localhost:9200"]
+    index => "redis-logs-%{+YYYY.MM.dd}"
+  }
+  stdout { codec => rubydebug }
+}
+
+# Ubuntu: Restart Logstash
+sudo systemctl restart logstash
+
+
+Configure Redis to Send Logs to Logstash
+
+# Ubuntu: Open Redis config file
+sudo vim /etc/redis/redis.conf
+
+# Modify or add the following:
+logfile ""
+loglevel notice
+
+
+# Ubuntu: Enable Redis logging
+redis-cli MONITOR | tee /var/log/redis.log
+
+
+# Ubuntu: Restart Redis
+sudo systemctl restart redis
+
+
+View Redis Logs in Kibana
+1. Go to: http://localhost:5601
+2. Navigate to: Management > Stack Management > Index Patterns
+3. Create a new index pattern: redis-logs-*
+4. Choose timestamp as time field (if available)
+5. Save and go to Discover tab to see logs
+
+
+Create Redis Dashboards in Kibana
+
+1. Go to: Kibana → Dashboard → Create Dashboard
+2. Add the following metrics:
+
+- Memory Usage (used_memory_human)
+- Keyspace Hits & Misses (keyspace_hits, keyspace_misses)
+- Command Execution Rates (total_commands_processed)
+- Slow Queries (slowlog_get 128)
+
+3. Save dashboard and monitor Redis in real-time
+
+
+####################################################################################################################################
+Installing ELK on CentOS
+
+# Install Java (required for Elasticsearch)
+sudo yum install -y java-11-openjdk-devel
+
+# Verify Java installation
+java -version
+
+# Import Elastic GPG key
+sudo rpm --import https://artifacts.elastic.co/GPG-KEY-elasticsearch
+
+# Add Elastic repository
+cat <<EOF | sudo tee /etc/yum.repos.d/elastic.repo
+[elastic-7.x]
+name=Elastic repository for 7.x packages
+baseurl=https://artifacts.elastic.co/packages/7.x/yum
+gpgcheck=1
+gpgkey=https://artifacts.elastic.co/GPG-KEY-elasticsearch
+enabled=1
+autorefresh=1
+type=rpm-md
+EOF
+
+
+ Install and Start Elasticsearch
+ # Install Elasticsearch
+sudo yum install -y elasticsearch
+
+# Enable and start Elasticsearch service
+sudo systemctl enable elasticsearch
+sudo systemctl start elasticsearch
+
+# Verify Elasticsearch is running
+curl -X GET "localhost:9200/"
+
+
+ Install Logstash
+ # Install Logstash
+sudo yum install -y logstash
+Note: We'll configure Logstash later to connect with Redis.
+
+Install Kibana
+# Install Kibana
+sudo yum install -y kibana
+
+# Enable and start Kibana
+sudo systemctl enable kibana
+sudo systemctl start kibana
+
+# Kibana Web Interface:
+# Open browser and go to: http://your_server_ip:5601
+
+
+Configure Logstash to Read from Redis
+# Create Redis to Elasticsearch pipeline config file
+sudo vim /etc/logstash/conf.d/redis.conf
+
+
+Paste the following content:
+input {
+  redis {
+    host => "127.0.0.1"
+    port => 6379
+    data_type => "list"
+    key => "logstash"  # Redis list key to read logs from
+  }
+}
+
+output {
+  elasticsearch {
+    hosts => ["localhost:9200"]
+    index => "redis-logs-%{+YYYY.MM.dd}"
+  }
+
+  stdout { codec => rubydebug }
+}
+
+Push Sample Data to Redis
+# Insert test log entry into Redis
+redis-cli LPUSH logstash '{"message":"Redis to ELK test log", "level":"info"}'
+
+
+Start Logstash
+# Start Logstash
+sudo systemctl start logstash
+
+Verify Logstash and Elasticsearch Integration
+# Search logs in Elasticsearch
+curl -X GET "localhost:9200/redis-logs-*/_search?pretty"
+
+
+Visualize in Kibana
+Open: http://your_server_ip:5601
+Navigate to: Management → Stack Management → Index Patterns
+Create index pattern: redis-logs-*
+Select time field: @timestamp
+Go to: Discover to view real-time Redis logs
+
+
+
+####################################################################################################################################
+Installing ELK on Windows
+
+Install Java (Required for Elasticsearch & Logstash)
+# 1. Download JDK 11 or later (LTS preferred) from:
+#    https://www.oracle.com/java/technologies/downloads/
+#    Choose: Windows x64 Installer (.msi)
+
+# 2. Run the installer
+#    - Accept license agreement
+#    - Install to: C:\Program Files\Java\jdk-XX
+
+# 3. Set JAVA_HOME and update PATH
+
+# In System Environment Variables:
+#   JAVA_HOME = C:\Program Files\Java\jdk-XX
+#   Add to PATH: %JAVA_HOME%\bin
+
+# 4. Verify installation
+java -version
+
+
+Expected output:
+java version "21.0.6" 2025-01-21 LTS
+Java(TM) SE Runtime Environment (build 21.0.6+8-LTS-188)
+Java HotSpot(TM) 64-Bit Server VM (build 21.0.6+8-LTS-188, mixed mode, sharing)
+
+
+Install Elasticsearch
+# 1. Download Elasticsearch ZIP from:
+#    https://www.elastic.co/downloads/elasticsearch
+
+# 2. Extract to: D:\elk\elasticsearch
+
+# 3. Run Elasticsearch:
+cd D:\elk\elasticsearch\bin
+elasticsearch.bat
+
+
+
+If prompted for credentials on port 9200, disable security:
+# Edit elasticsearch.yml
+xpack.security.enabled: false
+xpack.security.enrollment.enabled: false
+
+
+Then restart elasticsearch.bat.
+
+Verify by visiting:
+http://localhost:9200
+
+
+Install Kibana
+# 1. Download Kibana ZIP from:
+#    https://www.elastic.co/downloads/kibana
+
+# 2. Extract to: D:\elk\kibana
+
+# 3. Edit kibana.yml:
+server.port: 5601
+elasticsearch.hosts: ["http://localhost:9200"]
+
+# 4. Start Kibana:
+cd D:\elk\kibana\bin
+kibana.bat
+
+
+Access Kibana in your browser:
+http://localhost:5601
+
+
+Install Logstash and Connect to Redis
+# 1. Download Logstash ZIP from:
+#    https://www.elastic.co/downloads/logstash
+
+# 2. Extract to: D:\elk\logstash
+
+# 3. Create Logstash config file: logstash.conf
+
+
+D:\elk\logstash\config\logstash.conf
+input {
+    redis {
+        host => "localhost"
+        port => 6379
+        data_type => "list"
+        key => "logstash"
+    }
+}
+output {
+    elasticsearch {
+        hosts => ["http://localhost:9200"]
+        index => "logs-%{+YYYY.MM.dd}"
+    }
+    stdout { codec => rubydebug }
+}
+
+
+# 4. Start Logstash with config
+cd D:\elk\logstash\bin
+logstash.bat -f ..\config\logstash.conf
+
+
+Push Test Logs from Redis
+# Enter WSL (or equivalent Redis shell if installed)
+wsl -u root
+
+# Push sample log into Redis
+redis-cli RPUSH logstash '{"message":"Hello ELK","timestamp":"2025-02-19T12:00:00"}'
+
+Verify the Setup in Kibana
+Open: http://localhost:5601
+
+Go to: Discover
+
+Create index pattern: logs-*
+
+Select @timestamp as the time field (if available)
+
+You should see your test log entry:
+{"message":"Hello ELK","timestamp":"2025-02-19T12:00:00"}

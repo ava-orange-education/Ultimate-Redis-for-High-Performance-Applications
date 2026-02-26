@@ -1,0 +1,218 @@
+Chapter 9 
+
+
+Setting Up Redis Sentinel
+
+###########################################
+# Step 1: Ensure Redis Master and Replica #
+###########################################
+
+# Start Redis master on default port 6379 (if not already running)
+redis-server --port 6379 &
+
+# Start Redis replica on port 6380
+redis-server --port 6380 &
+
+# Configure the replica to follow the master
+redis-cli -p 6380 REPLICAOF 127.0.0.1 6379
+
+
+###########################################
+# Step 2: Create Sentinel Configuration   #
+###########################################
+
+# Create the first Sentinel config file
+vim sentinel-26379.conf
+
+# Paste the following content into the file:
+# ------------------------------------------
+port 26379
+sentinel monitor mymaster 127.0.0.1 6379 2
+sentinel down-after-milliseconds mymaster 5000
+sentinel failover-timeout mymaster 10000
+sentinel parallel-syncs mymaster 1
+# ------------------------------------------
+
+# Save and exit the file
+
+
+###########################################
+# Step 3: Start the First Sentinel        #
+###########################################
+
+# Start Sentinel using the config file
+redis-server sentinel-26379.conf --sentinel &
+
+# You should see output like:
+# +monitor master mymaster 127.0.0.1 6379 quorum 2
+
+
+###########################################
+# Step 4: Add Two More Sentinels          #
+###########################################
+
+# Create second Sentinel config
+vim sentinel-26380.conf
+
+# Paste the following:
+# ------------------------------------------
+port 26380
+sentinel monitor mymaster 127.0.0.1 6379 2
+sentinel down-after-milliseconds mymaster 5000
+sentinel failover-timeout mymaster 10000
+sentinel parallel-syncs mymaster 1
+# ------------------------------------------
+
+# Create third Sentinel config
+vim sentinel-26381.conf
+
+# Paste the following:
+# ------------------------------------------
+port 26381
+sentinel monitor mymaster 127.0.0.1 6379 2
+sentinel down-after-milliseconds mymaster 5000
+sentinel failover-timeout mymaster 10000
+sentinel parallel-syncs mymaster 1
+# ------------------------------------------
+
+# Start both additional Sentinels
+redis-server sentinel-26380.conf --sentinel &
+redis-server sentinel-26381.conf --sentinel &
+
+
+#####################################################
+# Now you have 3 Sentinel nodes monitoring Redis #
+# They can elect a new master if the current one fails
+#####################################################
+
+
+###########################################
+# Testing Automatic Failover        #
+###########################################
+
+# Simulate Redis master failure by killing the process on port 6379
+# This command finds and kills the process using port 6379
+kill $(lsof -t -i:6379)
+
+# Wait a few seconds
+# Redis Sentinels will detect the failure
+# and promote the replica (port 6380) to the new master
+
+# Check Sentinel logs in terminal where sentinels are running
+# You should see messages like:
+# +sdown master mymaster 127.0.0.1 6379
+# +new-epoch ...
+# +vote-for-leader ...
+# +elected-leader ...
+# +failover-state-select-slave ...
+# +failover-state-send-slaveof-noone ...
+# +failover-end ...
+# +switch-mast
+
+
+
+###########################################
+# Read Scaling with Redis Replicas        #
+###########################################
+
+# Step 1: Verify if the replica is in read-only mode
+# This is the default behavior in Redis
+redis-cli -p 6380 CONFIG GET replica-read-only
+
+# Expected output:
+# 1) "replica-read-only"
+# 2) "yes"
+
+# Step 2: Write data to the Redis master (port 6379)
+redis-cli -p 6379 SET user:1:name "replication_test"
+
+# Step 3: Read the same data from the replica (port 6380)
+redis-cli -p 6380 GET user:1:name
+
+# Output should be:
+# "replication_test"
+
+# This demonstrates that replicas can handle read queries,
+# allowing you to offload read traffic from the master.
+
+
+###########################################
+# Common Redis Replication Issues         #
+# and How to Troubleshoot Them            #
+###########################################
+
+# 1. Replica Disconnection (master_link_status: down)
+# Run the following to re-establish the link to master:
+redis-cli -p 6380
+REPLICAOF 127.0.0.1 6379
+
+
+# 2. Full Resynchronization Happening Too Often
+# Increase replication backlog size in redis.conf:
+# Open redis.conf and add/edit:
+repl-backlog-size 10mb
+
+
+# 3. High Replica Lag
+# Check replication offsets:
+redis-cli -p 6380 INFO replication
+# If slave_repl_offset << master_repl_offset,
+# check network latency, disk I/O, or CPU load.
+
+# 4. Writes Accidentally Hitting Replicas
+# Ensure this is set in redis.conf or via CLI:
+redis-cli -p 6380 CONFIG SET replica-read-only yes
+
+
+# 5. Split-Brain Problems After Master Recovery
+# Reconfigure old master to follow new master:
+redis-cli -p 6379
+REPLICAOF 127.0.0.1 6380
+# Better: Use Redis Sentinel to automate failover.
+
+
+# 6. Memory Exhaustion on Replica
+# Check memory usage:
+redis-cli -p 6380 INFO memory
+
+# To save memory, disable diskless replication in redis.conf:
+repl-diskless-sync no
+
+
+# 7. Frequent Evictions on Replica
+# Check eviction stats:
+redis-cli -p 6380 INFO stats
+# Look for: evicted_keys
+
+# Check eviction policy:
+redis-cli CONFIG GET maxmemory-policy
+
+# Set a safer policy in redis.conf:
+maxmemory-policy noeviction
+
+
+# 8. Replica Not Starting Due to Wrong Permissions
+# Ensure Redis has permission to access DB directory:
+# Example for Linux:
+sudo chown redis:redis /var/lib/redis
+sudo chmod 700 /var/lib/redis
+
+# Also confirm the correct dir/dbfilename in redis.conf:
+# Example:
+# dir /var/lib/redis
+# dbfilename dump.rdb
+
+
+# 9. Replication Traffic Overloading the Network
+# To reduce burst load, stagger full syncs:
+# Add in redis.conf:
+repl-diskless-sync-delay 5
+
+
+# 10. Security Misconfigurations
+# Always bind Redis to trusted IPs in redis.conf:
+bind 127.0.0.1 192.168.1.10
+
+# Use authentication:
+requirepass your-strong-password
+masterauth your-strong-password

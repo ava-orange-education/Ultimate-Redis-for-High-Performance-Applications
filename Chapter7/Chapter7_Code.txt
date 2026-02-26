@@ -1,0 +1,574 @@
+Chapter7 
+
+
+####################################################################################################################################
+Lua Script Logic (Standalone Script)
+Filename    : check_key.lua
+OS          : macOS / Linux / Windows
+Language    : Lua (requires redis-lua module)
+
+
+
+-- Import the Redis client module (ensure redis-lua is installed)
+local redis = require "redis"
+
+-- Connect to Redis (default host: localhost, port: 6379)
+local client = redis.connect('127.0.0.1', 6379)
+
+-- Define key-value to store
+local key = "mykey"
+local value = "myvalue"
+
+-- Check if key already exists
+local exists = client:exists(key)
+
+-- If key doesn't exist, set it; else inform user
+if exists == false then
+    local result = client:set(key, value)
+    print("Key set successfully: " .. result)
+else
+    print("Key already exists")
+end
+
+
+-- Run the script:
+lua check_key.lua
+
+
+-- Make sure you have redis-lua installed. You can get it via LuaRocks:
+luarocks install redis-lua
+
+
+-- Using Redis CLI with EVAL
+This version executes the logic atomically inside Redis using Lua scripting:
+
+redis-cli EVAL "if redis.call('exists', KEYS[1]) == 0 then return redis.call('set', KEYS[1], ARGV[1]) else return 'Key already exists' end" 1 mykey myvalue
+
+
+####################################################################################################################################
+Conditional Logic in Lua
+
+Full Lua Script (Using redis-lua)
+Filename        : session_check.lua
+OS              : macOS / Linux / Windows
+Language        : Lua (requires redis-lua module)
+
+
+-- Import Redis client (requires redis-lua installed via luarocks)
+local redis = require "redis"
+
+-- Connect to Redis server on localhost at default port 6379
+local client = redis.connect('127.0.0.1', 6379)
+
+-- Define session key and value
+local session_key = "session:user:123"
+local session_token = "ABCDEFG123456"
+local expiration = 3600  -- session expiry in seconds (1 hour)
+
+-- Check if the session already exists
+local exists = client:exists(session_key)
+
+-- If session doesn't exist, create new session with expiry
+if exists == false then
+    client:set(session_key, session_token)
+    client:expire(session_key, expiration)
+    print("New session started")
+else
+    print("Session already active")
+end
+
+
+
+-- How to Run:
+lua session_check.lua
+
+-- Make sure redis-lua is installed before running this script.
+-- You can install it using LuaRocks:
+luarocks install redis-lua
+
+-- Using Redis CLI via EVAL
+-- You can also execute the same logic atomically inside Redis with the following Redis CLI command:
+
+redis-cli EVAL "if redis.call('exists', KEYS[1]) == 0 then redis.call('set', KEYS[1], ARGV[1]) redis.call('expire', KEYS[1], tonumber(ARGV[2])) return 'New session started' else return 'Session already active' end" 1 session:user:123 ABCDEFG123456 3600
+
+
+####################################################################################################################################
+Working with Hashes: Conditional Field Update
+
+Full Lua Script (Using redis-lua)
+Filename    : conditional_hash_update.lua
+OS          : macOS / Linux / Windows
+Language    : Lua (requires redis-lua module)
+
+
+
+-- Load the Redis client module (requires redis-lua installed via luarocks)
+local redis = require "redis"
+
+-- Connect to Redis server (default: localhost:6379)
+local client = redis.connect('127.0.0.1', 6379)
+
+-- Define the hash key and the field/value to be updated
+local hash_key = "user:1001"
+local field_name = "status"
+local new_value = "active"
+
+-- Check if the field exists in the hash
+local exists = client:hexists(hash_key, field_name)
+
+-- Conditional logic: update only if field exists
+if exists == 1 then
+    client:hset(hash_key, field_name, new_value)
+    print("Field updated")
+else
+    print("Field does not exist")
+end
+
+
+
+-- How to Run
+lua conditional_hash_update.lua
+
+-- Populating Test Data and Re-running the Script
+-- To simulate a real user record, populate the Redis hash first:
+redis-cli HSET user:1001 name "Karnish Master" email "karnish.master@testredis.com" status "inactive"
+
+
+-- Now re-run the script:
+lua conditional_hash_update.lua
+
+
+####################################################################################################################################
+Using Loops for Batch Processing
+
+
+-- Set up some temporary keys:
+redis-cli set temp:1 "a"
+redis-cli set temp:2 "b"
+redis-cli set temp:3 "c"
+
+
+-- Create a file and name it batch_delete.lua
+	
+vim batch_delete.lua 
+-- Copy below code 
+    -- Load the Redis client module
+    local redis = require "redis"
+    
+    -- Connect to Redis server
+    local client = redis.connect('127.0.0.1', 6379)
+    
+    -- Define a list of keys to delete
+    local keys = { "temp:1", "temp:2", "temp:3" }
+    
+    -- Loop through keys and delete each
+    for i, key in ipairs(keys) do
+        local deleted = client:del(key)
+        print("Deleted:", key, "(Result:", deleted, ")")
+    end
+    
+    print("All keys processed.")
+
+-- Save the script and run it 
+
+lua batch_delete.lua
+
+-- How to Use It with Redis CLI (via EVAL)
+
+	redis-cli EVAL "for i = 1, #KEYS do redis.call('del', KEYS[i]) end return 'All keys deleted'" 3 temp:1 temp:2 temp:3
+
+####################################################################################################################################
+Rate Limiting Example Using Lua
+
+-- Lua Script (Save as rate_limiter.lua)
+
+-- Lua script for basic rate limiting using Redis
+-- OS: Compatible with Linux/macOS/Windows (Lua + redis-lua must be installed)
+-- Language: Lua
+
+-- Load Redis client
+local redis = require "redis"
+
+-- Connect to Redis (default localhost:6379)
+local client = redis.connect('127.0.0.1', 6379)
+
+-- Rate limiter configuration
+local key = "rate:user:123"  -- Key to track requests for a user
+local limit = 5              -- Max allowed requests
+local window = 60            -- Time window in seconds
+
+-- Get current request count from Redis
+local current = tonumber(client:get(key) or "0")
+
+-- Check if limit is exceeded
+if current + 1 > limit then
+    print("Rate limit exceeded. Please try again later.")
+else
+    client:incr(key)            -- Increment the request count
+    client:expire(key, window)  -- Reset after the time window
+    print("Request allowed.")
+end
+
+
+--How to Execute
+-- Run the script in your terminal
+lua rate_limiter.lua
+
+
+-- Equivalent Redis CLI Version (Using EVAL)
+-- Use this command in your terminal to simulate rate limiting directly from the Redis CLI:
+redis-cli EVAL "local key = KEYS[1] local limit = tonumber(ARGV[1]) local ttl = tonumber(ARGV[2]) local current = tonumber(redis.call('get', key) or '0') if current + 1 > limit then return 0 else redis.call('incr', key) redis.call('expire', key, ttl) return 1 end" 1 rate:user:123 5 60
+
+
+
+####################################################################################################################################
+Return Types in Lua Scripts
+
+-- Step 1: Pre-populate Redis with Sample Data
+-- Run the following commands to insert key-value pairs into Redis:
+
+
+# Set user name
+redis-cli SET user:1001:name "Karnish"
+
+# Set user email
+redis-cli SET user:1001:email "karnish@xyz.com"
+
+-- Step 2: Lua Script to Fetch and Return Values
+-- Create a file named return_values.lua and paste the following code:
+
+-- Lua Script: return_values.lua
+-- OS: Works on macOS, Linux, Windows with redis-lua installed
+-- Language: Lua (external execution)
+
+-- Load Redis client
+local redis = require "redis"
+
+-- Connect to Redis
+local client = redis.connect('127.0.0.1', 6379)
+
+-- Define the keys
+local key1 = "user:1001:name"
+local key2 = "user:1001:email"
+
+-- Fetch values
+local val1 = client:get(key1)
+local val2 = client:get(key2)
+
+-- Print output
+print("Name:", val1 or "nil")
+print("Email:", val2 or "nil")
+
+
+-- Run the Lua Script
+lua return_values.lua
+
+
+-- Equivalent EVAL Command via redis-cli
+-- You can also achieve this logic inline using Redis CLI with the EVAL command:
+
+redis-cli EVAL "local val1 = redis.call('get', KEYS[1]) local val2 = redis.call('get', KEYS[2]) return {val1, val2}" 2 user:1001:name user:1001:email
+
+
+
+####################################################################################################################################
+Returning Nested Tables from Lua Scripts in Redis
+
+Step 1: Populate Sample Redis Data
+Use the following commands to insert structured user data into Redis:
+
+# Basic user profile
+redis-cli SET user:1001:name "Karnish"
+redis-cli SET user:1001:email "karnish@xyz.com"
+
+# Activity information
+redis-cli SET user:1001:logins 120
+redis-cli SET user:1001:last_seen "2025-03-28"
+
+
+Step 2: Create Lua Script for Nested Return
+Create a file named nested_return.lua and add the following code:
+
+
+-- File: nested_return.lua
+-- Purpose: Return nested table structure from Redis and print it in a human-readable format
+
+-- Load Redis client module
+local redis = require "redis"
+
+-- Connect to Redis
+local client = redis.connect('127.0.0.1', 6379)
+
+-- Build nested profile data
+local profile = {
+    basic = {
+        name = client:get("user:1001:name"),
+        email = client:get("user:1001:email")
+    },
+    activity = {
+        logins = client:get("user:1001:logins"),
+        last_seen = client:get("user:1001:last_seen")
+    }
+}
+
+-- Print formatted profile
+print("User Profile:")
+for section, data in pairs(profile) do
+    print(section .. ":")
+    for key, value in pairs(data) do
+        print("  " .. key .. " = " .. tostring(value))
+    end
+end
+
+
+Populate additional data 
+redis-cli SET user:1001:logins 120
+redis-cli SET user:1001:last_seen "2025-03-28"
+
+
+Step 3: Execute the Lua Script
+lua nested_return.lua
+
+
+
+
+####################################################################################################################################
+Pipelining vs. Lua Scripting in Redis
+
+
+Redis CLI Pipelining with MULTI/EXEC
+This method queues commands for a transaction. All commands are executed atomically when EXEC is called.
+
+# Open redis-cli and execute:
+MULTI
+SET user:1:name "Karnish test"
+SET user:1:email "karnish@testingthis.com"
+INCR user:1:logins
+EXEC
+
+All commands will be executed in a single atomic block.
+
+
+Pipelining in Python Using redis-py
+In actual applications, you can use pipelining to send multiple commands in one network round trip (not necessarily atomic).
+
+# Python example using redis-py
+import redis
+
+# Connect to Redis
+redis_client = redis.StrictRedis(host='localhost', port=6379, db=0)
+
+# Use pipelining to group commands
+pipe = redis_client.pipeline()
+pipe.set("user:1:name", "Karnish test")
+pipe.set("user:1:email", "karnish@testingthis.com")
+pipe.incr("user:1:logins")
+responses = pipe.execute()
+
+# Print the responses from Redis
+print(responses)
+
+
+
+Lua Scripting Example: Conditional Set
+Lua scripting allows embedding logic inside Redis, making the operation atomic with conditional logic.
+
+
+# Run this in redis-cli
+EVAL "if redis.call('exists', KEYS[1]) == 0 then redis.call('set', KEYS[1], ARGV[1]) return 'Key set' else return 'Key exists' end" 1 user:1:name Karnish
+
+
+####################################################################################################################################
+Error Handling in Lua Scripts with Redis
+
+
+-- Step 1: Simulate a Redis Type Error
+-- We’ll first insert a Hash into Redis to simulate an error when trying to use GET (which expects a string).
+
+
+# Run this in redis-cli to create a hash (not a string)
+redis-cli HSET user:profile name "testdata" email "testdata@testdabc.com"
+
+
+
+-- Step 2: Lua Script with Error Handling
+-- Create a file named safe_get.lua:
+
+# On macOS/Linux
+vim safe_get.lua
+
+# On Windows (in Notepad or any editor)
+notepad safe_get.lua
+
+
+Paste the following Lua code:
+-- safe_get.lua
+
+-- Load Redis client module
+local redis = require "redis"
+
+-- Connect to Redis server
+local client = redis.connect('127.0.0.1', 6379)
+
+-- Key to be accessed (which is a hash, not a string)
+local key = "user:profile"
+
+-- Function to safely attempt GET operation
+local function safe_get()
+    local ok, result = pcall(function()
+        return client:get(key)  -- This will fail because it's a hash
+    end)
+
+    if ok then
+        print("Value:", result)
+    else
+        print("Error:", result)  -- Catch and print the error
+    end
+end
+
+-- Execute the function
+safe_get()
+
+
+-- Run the script:
+lua safe_get.lua
+
+
+-- Step 3: Handle Redis Error Using EVAL (CLI Scripting)
+-- You can achieve the same error-safe behavior in redis-cli using pcall:
+redis-cli EVAL "local success, result = pcall(function() return redis.call('get', KEYS[1]) end) if success then return result else return 'Error: ' .. result end" 1 user:profile
+
+
+####################################################################################################################################
+Caching Complex Computations in Redis with Lua
+
+-- Step-by-Step Trial (Direct Redis CLI Usage)
+-- Step 1: Clear Previous Cache
+
+# Delete any existing cached value
+redis-cli DEL report:region:sales
+
+-- Step 2: Run (Set if Not Exists)
+redis-cli EVAL "local value = redis.call('get', KEYS[1]) if not value then redis.call('set', KEYS[1], ARGV[1]) return ARGV[1] else return value end" 1 report:region:sales 75820
+
+-- Step 3: Run Again (Returns Cached Value)
+redis-cli EVAL "local value = redis.call('get', KEYS[1]) if not value then redis.call('set', KEYS[1], ARGV[1]) return ARGV[1] else return value end" 1 report:region:sales 90000
+
+-- Add TTL for Expiration
+Set cache value and expire it after 5 minutes (300 seconds):
+redis-cli EVAL "local value = redis.call('get', KEYS[1]) if not value then redis.call('set', KEYS[1], ARGV[1]) redis.call('expire', KEYS[1], tonumber(ARGV[2])) return ARGV[1] else return value end" 1 report:region:sales 75820 300
+
+
+-- External Lua Script Version
+Create File cache_result.lua
+
+# On macOS/Linux
+vim cache_result.lua
+
+# On Windows
+notepad cache_result.lua
+
+
+-- cache_result.lua
+
+-- Load Redis client
+local redis = require "redis"
+
+-- Connect to Redis server
+local client = redis.connect('127.0.0.1', 6379)
+
+-- Define cache key and computed value
+local key = "report:region:sales"
+local computed_value = "75820"
+
+-- Attempt to fetch from cache
+local value = client:get(key)
+
+if not value then
+    -- Not cached, compute and set
+    client:set(key, computed_value)
+    print("Cached new value:", computed_value)
+else
+    -- Cached result found
+    print("Using cached value:", value)
+end
+
+
+
+
+-- Run the Script
+lua cache_result.lua
+
+
+-- Hash Summation + Caching via Redis CLI
+
+-- Step 1: Load Sales Data in Hash
+redis-cli HMSET sales:region:north jan 12000 feb 15800 mar 17500 apr 14000
+
+
+-- Step 2: Run Lua via Redis CLI to Cache the Sum
+redis-cli EVAL "
+local cached = redis.call('get', KEYS[2])
+if cached then
+  return cached
+else
+  local fields = redis.call('hvals', KEYS[1])
+  local sum = 0
+  for i = 1, #fields do
+    sum = sum + tonumber(fields[i])
+  end
+  redis.call('set', KEYS[2], sum)
+  redis.call('expire', KEYS[2], tonumber(ARGV[1]))
+  return sum
+end
+" 2 sales:region:north cache:region:north:total 300
+
+
+
+-- Step 3: Fetch Cached Value
+redis-cli GET cache:region:north:total
+
+
+
+-- External Lua Script for Hash Computation
+
+-- Create File compute_and_cache_sum.lua
+vim compute_and_cache_sum.lua
+
+
+
+-- compute_and_cache_sum.lua
+
+-- Load Redis client
+local redis = require "redis"
+
+-- Connect to Redis
+local client = redis.connect('127.0.0.1', 6379)
+
+-- Define keys and TTL
+local source_key = "sales:region:north"
+local cache_key = "cache:region:north:total"
+local ttl = 300  -- 5 minutes
+
+-- Check if value is cached
+local cached = client:get(cache_key)
+
+if cached then
+    print("Using cached total:", cached)
+else
+    local fields = client:hvals(source_key)
+    local sum = 0
+
+    for i = 1, #fields do
+        sum = sum + tonumber(fields[i])
+    end
+
+    client:set(cache_key, sum)
+    client:expire(cache_key, ttl)
+
+    print("Computed and cached total:", sum)
+end
+
+
+-- Run the Lua Script
+lua compute_and_cache_sum.lua

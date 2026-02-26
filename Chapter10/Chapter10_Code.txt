@@ -1,0 +1,649 @@
+Chapter10 Code 
+
+
+# ==========================================
+# Redis Cluster Hash Slot Calculation Example
+# ==========================================
+# This script shows how Redis Cluster assigns keys to hash slots.
+# You can try this in a Redis CLI connected to a Redis Cluster node.
+
+# Check which hash slot a key maps to:
+redis-cli CLUSTER KEYSLOT user:1234
+
+
+# Example output:
+# (integer) 8231
+# --> This means the key 'user:1234' falls into hash slot 8231
+
+
+# Let’s try a few more examples
+redis-cli CLUSTER KEYSLOT product:2001   # Returns the hash slot for key 'product:2001'
+redis-cli CLUSTER KEYSLOT product:3002   # Returns the hash slot for key 'product:3002'
+redis-cli CLUSTER KEYSLOT product:4003   # Returns the hash slot for key 'product:4003'
+
+
+# These slots are then mapped to master nodes within the cluster.
+
+# ====================================================
+# View the Slot Ranges Assigned to Each Master Node
+# ====================================================
+# This command helps you understand which master handles which slots.
+redis-cli CLUSTER NODES
+
+
+# Example output snippet:
+# <node_id> <ip>:<port>@<port> master - 0 1689000000000 1 connected 0-5460
+# <node_id> <ip>:<port>@<port> master - 0 1689000000000 2 connected 5461-10922
+# <node_id> <ip>:<port>@<port> master - 0 1689000000000 3 connected 10923-16383
+
+# Interpretation:
+# Master A → Handles slots 0–5460
+# Master B → Handles slots 5461–10922
+# Master C → Handles slots 10923–16383
+
+
+# ================================================
+# Store Data in Cluster and Observe Automatic Routing
+# ================================================
+# Let's insert a few keys. Redis Cluster will route each to the correct node.
+redis-cli -c SET product:2001 "Keyboard"   # -c enables cluster mode in redis-cli
+redis-cli -c SET product:3002 "Monitor"
+redis-cli -c SET product:4003 "Mouse"
+
+
+# You may see MOVED redirection messages if the current node is not the one owning the slot.
+# The CLI automatically follows redirection when -c is used.
+
+# ==========================================
+# Verify Data Exists in the Right Slot/Node
+# ==========================================
+# Again, check which slot each key maps to:
+redis-cli CLUSTER KEYSLOT product:2001
+redis-cli CLUSTER KEYSLOT product:3002
+redis-cli CLUSTER KEYSLOT product:4003
+
+# Use this info along with CLUSTER NODES output to determine the responsible node.
+
+
+
+# =========================================================
+# Hash Slots in Redis Cluster – CLI Demo (Testable Commands)
+# =========================================================
+
+# Check which hash slot a key falls into using the CLUSTER KEYSLOT command
+
+# Check slot for a regular key (no hash tag)
+redis-cli CLUSTER KEYSLOT user:1001      # Example output: (integer) 4302
+redis-cli CLUSTER KEYSLOT order:2002     # Example output: (integer) 7205
+redis-cli CLUSTER KEYSLOT product:3003   # Example output: (integer) 12120
+
+
+# Explanation:
+# Each key is hashed using CRC16 and mapped to a slot between 0 and 16383.
+# The slot determines which master node stores the key.
+
+# ===============================================
+# Hash Tags: Grouping Related Keys in Same Slot
+# ===============================================
+
+# Use curly braces to control which part of the key is hashed.
+# Only the portion inside the braces is used for slot calculation.
+
+# All these keys will hash to the same slot:
+redis-cli CLUSTER KEYSLOT user:{1001}:name       # All map to same slot
+redis-cli CLUSTER KEYSLOT user:{1001}:email
+redis-cli CLUSTER KEYSLOT user:{1001}:cart
+
+# You can store them safely in Redis Cluster and be sure they reside on the same master.
+
+# Insert the keys (with hash tags)
+redis-cli -c SET user:{1001}:name "Karnish"
+redis-cli -c SET user:{1001}:email "alice@example.com"
+redis-cli -c SET user:{1001}:cart "5 items"
+
+
+# -c flag enables cluster-aware mode in redis-cli
+# This ensures automatic redirection to the correct node
+
+# ====================================
+# Bonus: Check Slot Ownership per Node
+# ====================================
+# Run this command to see which slots each node is responsible for
+redis-cli CLUSTER NODES
+
+
+ Example output snippet:
+# <node_id> 127.0.0.1:7000@17000 master - 0 1690000000000 1 connected 0-5460
+# <node_id> 127.0.0.1:7001@17001 master - 0 1690000000000 2 connected 5461-10922
+# <node_id> 127.0.0.1:7002@17002 master - 0 1690000000000 3 connected 10923-16383
+
+# Use this info along with the KEYSLOT output to determine where each key resides.
+
+
+# Setting Up a Redis Cluster (Step-by-Step)
+# ==============================================
+# Step 1: Create Redis Configs for Each Node
+# ==============================================
+
+# Create a new folder to hold the cluster setup
+mkdir redis-cluster
+cd redis-cluster
+
+# Create 6 folders for 6 Redis instances (3 masters + 3 replicas)
+for port in 7000 7001 7002 7003 7004 7005; do
+  mkdir $port
+done
+
+# Create a base Redis config template with placeholder PORT
+cat <<EOF > redis-cluster.tmpl
+port PORT
+cluster-enabled yes
+cluster-config-file nodes-PORT.conf
+cluster-node-timeout 5000
+appendonly yes
+protected-mode no
+dir .
+EOF
+
+# Generate individual redis.conf for each instance by replacing PORT
+for port in 7000 7001 7002 7003 7004 7005; do
+  sed "s/PORT/$port/" redis-cluster.tmpl > $port/redis.conf
+done
+
+
+# ==============================================
+# Step 2: Start All Redis Instances
+# ==============================================
+
+# Start all Redis instances in background
+for port in 7000 7001 7002 7003 7004 7005; do
+  redis-server "$port/redis.conf" &
+done
+
+# Optional: Confirm all Redis instances are running
+ps aux | grep redis
+
+
+# ==============================================
+# Step 3: Create the Cluster
+# ==============================================
+
+# Use redis-cli to create the cluster: 3 masters, 3 replicas
+redis-cli --cluster create \
+  127.0.0.1:7000 127.0.0.1:7001 127.0.0.1:7002 \
+  127.0.0.1:7003 127.0.0.1:7004 127.0.0.1:7005 \
+  --cluster-replicas 1
+
+# Follow the prompt and type "yes" to confirm cluster creation
+
+
+# ==============================================
+# Step 4: Verify the Cluster
+# ==============================================
+
+# Check overall cluster status
+redis-cli -c -p 7000 cluster info
+
+# Sample output:
+# cluster_state:ok
+# cluster_slots_assigned:16384
+# cluster_known_nodes:6
+
+# View detailed info for all nodes
+redis-cli -c -p 7000 cluster nodes
+
+
+# ==============================================
+# Step 5: Test Data Sharding
+# ==============================================
+
+# Insert test keys; Redis will route to correct node based on slot
+redis-cli -c -p 7000 SET user:1001 "Karnish"
+redis-cli -c -p 7000 SET product:2002 "Keyboard"
+
+# Get the slot number for a specific key
+redis-cli -c -p 7000 cluster keyslot user:1001
+
+# Use the output slot number to trace which master handles it using:
+redis-cli -c -p 7000 cluster nodes
+
+
+# ==============================================
+# Step 6: Simulate Failure and Observe Behavior
+# ==============================================
+
+# Simulate a master node failure by killing one process (e.g., port 7000)
+pkill -f "redis-server.*7000"
+
+# Check how the cluster has reassigned the role to a replica
+redis-cli -c -p 7001 cluster nodes
+
+# Look for a former replica being promoted to master automatically
+
+
+Adding and Removing Nodes in a Redis Cluster
+
+# ========================================================
+# ADDING A NEW MASTER NODE TO THE REDIS CLUSTER
+# ========================================================
+
+# Step 1: Start a new Redis instance on a fresh port (e.g., 7006)
+
+# Create a new folder for port 7006 and copy existing config
+mkdir 7006 && cp 7000/redis.conf 7006/
+
+# Update the port in redis.conf to 7006
+# macOS sed (BSD variant)
+sed -i '' 's/7000/7006/' 7006/redis.conf
+
+# Start the new Redis instance
+redis-server 7006/redis.conf
+
+
+# Step 2: Add the new node to the cluster
+
+# Add 127.0.0.1:7006 to the cluster using any known cluster node
+redis-cli --cluster add-node 127.0.0.1:7006 127.0.0.1:7000
+
+# Confirm the new node is added
+redis-cli -c -p 7000 cluster info
+
+
+# Step 3: Rebalance the cluster to assign slots to the new node
+
+# This command will redistribute slots across the masters (including 7006)
+redis-cli --cluster rebalance 127.0.0.1:7006
+
+
+
+# ========================================================
+# ADDING A REPLICA NODE FOR THE NEW MASTER (7006)
+# ========================================================
+
+# Step 1: Start a new Redis instance on another port (e.g., 7007)
+
+# Create folder and copy config
+mkdir 7007 && cp 7006/redis.conf 7007/
+
+# Update the port to 7007
+sed -i '' 's/7006/7007/' 7007/redis.conf
+
+# Start the Redis instance on port 7007
+redis-server 7007/redis.conf
+
+
+# Step 2: Add 7007 as a replica of 7006
+
+# First, get the NODE_ID of 7006
+redis-cli -p 7006 cluster nodes
+
+# Copy the master node ID for 7006 (e.g., 887545dc023988494faa8237224ebb185b02bf62)
+# Then run:
+redis-cli --cluster add-node 127.0.0.1:7007 127.0.0.1:7000 \
+  --cluster-slave --cluster-master-id 887545dc023988494faa8237224ebb185b02bf62
+
+
+
+# ========================================================
+# REMOVING A NODE FROM THE REDIS CLUSTER
+# ========================================================
+
+# Step 1: If the node to remove is a master, reshard its slots first
+
+# Example: remove master on port 7002
+# This will start interactive prompts to move slots to other nodes
+redis-cli --cluster reshard 127.0.0.1:7002
+
+
+# Step 2: Remove the node from the cluster
+
+# Get the node ID of 7002
+redis-cli -p 7002 cluster nodes
+
+# Then remove it from the cluster using:
+redis-cli --cluster del-node 127.0.0.1:7002 459c1e68ad9ed95209a62b59468b290defcffd9a
+
+
+
+# ========================================================
+# REBALANCING THE CLUSTER (After Add/Remove)
+# ========================================================
+
+# Rebalance the cluster so slots are evenly distributed across all masters
+redis-cli --cluster rebalance 127.0.0.1:7000
+
+
+
+
+# ========================================================
+# SIMULATING A MASTER FAILURE IN REDIS CLUSTER
+# ========================================================
+
+# Assumed cluster setup:
+# Master A  (port 7000) → Replica A1 (7003)
+# Master B  (port 7001) → Replica B1 (7004)
+# Master C  (port 7002) → Replica C1 (7005)
+
+# We will simulate failure of Master B (7001)
+
+# Step 1: Stop Master B manually to simulate a crash
+pkill -f "redis-server.*7001"
+
+# Step 2: Use another node to monitor the cluster
+# For example, use port 7000 to inspect cluster state and nodes
+redis-cli -c -p 7000 cluster nodes
+
+# You should see output where the old master (7001) is marked as failing:
+# Flags might include: fail, handshake, noaddr, etc.
+
+# Step 3: Watch for failover
+# Redis Sentinel or cluster itself (if replicas are configured correctly)
+# will promote Replica B1 (7004) to master.
+
+# Check if the promotion happened:
+redis-cli -c -p 7004 cluster nodes
+# Look for this node's role (should now be "master" instead of "slave")
+
+
+
+# ========================================================
+# CLUSTER CONFIGURATION NOTE
+# ========================================================
+
+# The detection and failover responsiveness is controlled by the config:
+
+# cluster-node-timeout 5000
+# ↑ This value (in milliseconds) controls how long a node must be unreachable
+#   before it's considered "failing" by others.
+
+# You can adjust this value in each redis.conf for faster or slower failover:
+# Example (inside redis.conf of each node):
+# cluster-node-timeout 3000   # for quicker failover
+
+
+
+# ========================================================
+# CLIENT-SIDE BEHAVIOR IN REDIS CLUSTER MODE
+# ========================================================
+
+# This example demonstrates how Redis handles redirection in a cluster
+# when a client tries to access a key from the wrong node.
+
+# --------------------------------------------------------
+# STEP 1: Try to GET a key from the wrong node (e.g., port 7000)
+# --------------------------------------------------------
+redis-cli -c -p 7000 GET user:1234
+
+# -c flag enables cluster mode in redis-cli, so it will follow redirection
+# If user:1234 belongs to a slot handled by a different node (e.g., 7002),
+# Redis will respond with a MOVED message like this:
+# > MOVED 8123 127.0.0.1:7002
+
+# Behind the scenes, redis-cli will:
+# 1. Learn that slot 8123 belongs to 127.0.0.1:7002
+# 2. Redirect the request to 7002
+# 3. Cache this slot-node mapping for faster future routing
+
+# You should get the correct result as if nothing went wrong:
+# > "Karnish" (or whatever value is stored at user:1234)
+
+# --------------------------------------------------------
+# STEP 2: What is ASK redirection and how it behaves?
+# --------------------------------------------------------
+
+# ASK redirection happens during resharding when a slot is being migrated.
+
+# Simulate ASK using redis-cli (for educational demo only):
+# You may not normally see ASK manually unless you're actively resharding.
+# Let's pretend Redis returned:
+# > ASK 8123 127.0.0.1:7003
+
+# The client must now send the ASKING command *before* retrying the actual command:
+redis-cli -c -p 7003 <<EOF
+ASKING
+GET user:1234
+EOF
+
+# Most modern Redis clients (e.g., redis-py-cluster, ioredis, Jedis) handle both
+# MOVED and ASK redirections transparently.
+
+# --------------------------------------------------------
+# Notes:
+# - MOVED: permanent redirection; happens when a slot belongs to another master.
+# - ASK: temporary redirection during resharding; requires an "ASKING" before the command.
+
+# Cluster-aware clients cache MOVED redirection, making subsequent access faster.
+
+
+
+
+# =======================================================
+# REDIS CLUSTER - HANDLING MOVED AND ASK REDIRECTIONS
+# =======================================================
+
+# -------------------------------------------------------
+# MOVED REDIRECTION EXAMPLE
+# -------------------------------------------------------
+
+# Let's say your Redis cluster has assigned slot 7123 to node on port 7002.
+# But your client accidentally connects to 7000 and sends a command for a key in slot 7123.
+
+# Try the following (assuming key hashes to slot 7123):
+redis-cli -c -p 7000 GET user:1001
+
+# You will get:
+# > MOVED 7123 127.0.0.1:7002
+
+# This tells the client that slot 7123 is now permanently handled by 7002.
+# A smart client will:
+# - Forward the request to port 7002
+# - Update its internal mapping of slot 7123 to node 7002 for future requests
+
+# The redis-cli with -c flag does this automatically.
+
+# -------------------------------------------------------
+# ASK REDIRECTION EXAMPLE
+# -------------------------------------------------------
+
+# ASK redirection occurs only during resharding (when a slot is moving between nodes).
+# Redis replies with:
+# > ASK 7123 127.0.0.1:7003
+
+# To simulate ASK manually (for educational purpose), connect and send:
+redis-cli -p 7003
+
+# Inside the CLI:
+ASKING               # This tells Redis we're acknowledging the temporary redirection
+GET user:1001        # Now send the actual command
+
+# In production, cluster-aware clients will handle this seamlessly.
+
+# -------------------------------------------------------
+# SUMMARY OF DIFFERENCES
+# -------------------------------------------------------
+
+# MOVED: 
+# - Indicates the slot is now permanently owned by another node
+# - Client should update its slot-node map
+
+# ASK:
+# - Happens during resharding
+# - Temporary
+# - Requires an "ASKING" command before issuing the actual command
+
+# Once the slot migration is complete, ASK redirection stops and MOVED takes over.
+
+
+# =========================================================
+# REDIS CLUSTER - MULTI-KEY OPERATIONS AND REBALANCING
+# =========================================================
+
+# ----------------------------------------------
+# MULTI-KEY OPERATIONS (Same Slot Requirement)
+# ----------------------------------------------
+
+# Let's try to run MGET across different slots.
+# This may fail if the keys hash to different slots.
+
+redis-cli -c -p 7000 MGET user:1 user:2
+
+# > (error) CROSSSLOT Keys in request don't hash to the same slot
+
+# -------------------------------------------------------
+# WORKAROUND: USE HASH TAGS TO FORCE SAME SLOT
+# -------------------------------------------------------
+
+# Redis hashes only the part inside {} for slot calculation.
+# The following two keys will both hash to the same slot ({1001}):
+
+redis-cli -c -p 7000 SET user:{1001}:name "Karnish"
+redis-cli -c -p 7000 SET user:{1001}:email "karnish@example.com"
+
+# Now, multi-key commands like MGET will work:
+
+redis-cli -c -p 7000 MGET user:{1001}:name user:{1001}:email
+
+# Output:
+# 1) "Karnish"
+# 2) "karnish@example.com"
+
+# This approach is essential for multi-key operations such as:
+# - MGET
+# - MSET
+# - Transactions (MULTI/EXEC)
+# - Lua scripts affecting multiple keys
+
+# ------------------------------------------
+# CLUSTER DOES NOT REBALANCE AUTOMATICALLY
+# ------------------------------------------
+
+# Redis Cluster does not auto-assign slots when adding a new master.
+# After adding a new node, you must trigger a manual rebalance.
+
+# Suppose you've already added a new node at port 7006:
+
+# Now run the following to balance slots across nodes:
+redis-cli --cluster rebalance 127.0.0.1:7000
+
+# Redis will:
+# - Analyze slot distribution
+# - Migrate slots from masters with more slots to underloaded ones
+# - Ensure even load distribution across the cluster
+
+# Note: Always perform rebalance in maintenance window in production.
+
+
+# =============================================================
+# MONITORING AND MAINTAINING A REDIS CLUSTER (Linux/macOS)
+# =============================================================
+
+# --------------------------------------------
+# 1. VERIFYING CLUSTER HEALTH
+# --------------------------------------------
+
+# Check overall cluster status from any node (e.g., port 7000)
+redis-cli -p 7000 cluster info
+
+# Sample output you should see:
+# cluster_state:ok
+# cluster_slots_assigned:16384
+# cluster_slots_ok:16384
+# cluster_known_nodes:6
+
+# View all cluster nodes, their roles, and slot ranges
+redis-cli -p 7000 cluster nodes
+
+# Output will include:
+# - Node IDs
+# - Role (master/replica)
+# - Slot ownership (e.g., 0-5460)
+# - Flags like fail, noaddr, handshake (indicate node health)
+
+# If one master owns far more slots than others,
+# it's a sign that you need to rebalance.
+
+# --------------------------------------------
+# 2. REBALANCE THE CLUSTER
+# --------------------------------------------
+
+# After adding a new master, redistribute slots:
+redis-cli --cluster rebalance 127.0.0.1:7000
+
+# This command will:
+# - Evenly spread slots across all master nodes
+# - Improve read/write distribution
+
+# View slot ownership again after rebalancing:
+redis-cli -p 7000 cluster nodes
+
+# --------------------------------------------
+# 3. NODE REPLACEMENT AND SLOT REASSIGNMENT
+# --------------------------------------------
+
+# If a master node is permanently down,
+# reshard its slots to other available masters:
+
+redis-cli --cluster reshard 127.0.0.1:7000
+
+# Follow on-screen prompts:
+# - Enter number of slots to move
+# - Enter destination node IDs
+# - Enter source node ID (failing one)
+
+# After migrating slots off a failed node,
+# remove the node from the cluster:
+
+redis-cli --cluster del-node 127.0.0.1:7000 <node-id>
+
+# Replace with a new node (optional):
+redis-cli --cluster add-node 127.0.0.1:7006 127.0.0.1:7000
+
+# --------------------------------------------
+# 4. DETECT AND FIX SLOT INCONSISTENCIES
+# --------------------------------------------
+
+# Check for slot failures:
+redis-cli -p 7000 cluster info
+
+# If these values are not 0, there’s a problem:
+# cluster_slots_fail: N
+# cluster_slots_pfail: N
+
+# Fix slot mapping issues:
+redis-cli --cluster fix 127.0.0.1:7000
+
+# Redis will:
+# - Reassign uncovered slots
+# - Sync mismatches between nodes
+
+# --------------------------------------------
+# 5. CONFIRM CLUSTER AGREEMENT
+# --------------------------------------------
+
+# Run this on multiple nodes to verify consensus:
+redis-cli -p 7000 cluster nodes
+redis-cli -p 7001 cluster nodes
+
+# Compare outputs. All nodes should:
+# - Show same slot ranges
+# - Not show fail flag unless truly down
+
+
+# ========================================
+# REBALANCING A REDIS CLUSTER
+# ========================================
+
+# Purpose:
+# Rebalance the hash slots across all master nodes in the cluster
+# to avoid overloading any single node.
+
+# Command to run from any node (e.g., port 7000):
+redis-cli --cluster rebalance 127.0.0.1:7000
+
+# What it does:
+# - Automatically calculates the optimal distribution of 16,384 hash slots
+# - Moves slots from overloaded masters to underloaded ones
+# - Ensures fair load balancing across the cluster
+
+# 🔍 Example output:
+# >>> Performing Cluster Check (using node 127.0.0.1:7000)

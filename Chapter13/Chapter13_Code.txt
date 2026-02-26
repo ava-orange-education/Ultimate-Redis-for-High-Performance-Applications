@@ -1,0 +1,274 @@
+Chapter13_Code
+
+# Best Practices and Advanced Use Cases
+# Redis Advanced Use Cases
+
+# --- Rate Limiting ---
+# Limit: 10 requests per minute for a given user (user:1001)
+
+# Increment request count
+INCR user:1001:requests
+
+# Set TTL of 60 seconds (1 minute) for the key
+EXPIRE user:1001:requests 60
+
+# Get the current request count
+GET user:1001:requests
+
+# --- Python Example for Rate Limiting ---
+import redis
+
+# Connect to local Redis
+r = redis.StrictRedis(host='localhost', port=6379, decode_responses=True)
+
+# Define user-specific key
+user_key = "user:1001:requests"
+
+# Increment request count
+current = r.incr(user_key)
+
+# If this is the first request, set expiration
+if current == 1:
+    r.expire(user_key, 60)
+
+# Decision logic
+if current > 10:
+    print("Too many requests! Please try again later.")
+else:
+    print("Request allowed.")
+
+# --- Leaderboards with Sorted Sets ---
+
+# Increment player score (player42 gets 50 more points)
+ZINCRBY game:scores 50 player42
+
+# Get top 10 players in ascending order
+ZRANGE game:scores 0 9 WITHSCORES
+
+# Get top 10 players in descending order (highest first)
+ZREVRANGE game:scores 0 9 WITHSCORES
+
+# --- Pub/Sub Messaging ---
+
+# Publisher: Send a real-time message
+PUBLISH sports "Match started"
+
+# Subscriber: Listen to updates from "sports" channel
+SUBSCRIBE sports
+
+# --- Session Storage with TTL ---
+
+# Store session data for user with TTL of 1800 seconds (30 minutes)
+SETEX session:abcd123 1800 '{"user":"Karnish"}'
+
+# --- Event Streaming with Redis Streams ---
+
+# Add a new purchase event to the 'purchases' stream
+XADD purchases * item_id 567 amount 200
+
+
+# Best Practices for Production Redis
+
+# --- Security ---
+
+# 1. Set a strong password in redis.conf
+requirepass "S3cureP@ssw0rd!"
+
+# 2. Bind Redis to a private IP (in redis.conf)
+bind 10.0.0.5
+
+# 3. Use TLS encryption in redis.conf
+port 0
+tls-port 6380
+tls-cert-file /etc/redis/cert.pem
+tls-key-file /etc/redis/key.pem
+tls-ca-cert-file /etc/redis/ca.pem
+
+# --- Persistence & Backups ---
+
+# Recommended Redis configuration for durability (in redis.conf)
+save 900 1
+appendonly yes
+appendfsync everysec
+
+# Manual backup: Save the current in-memory dataset to disk
+redis-cli SAVE
+
+# Copy the snapshot (RDB file) with a timestamp
+cp /var/lib/redis/dump.rdb /backups/dump-$(date +%F).rdb
+
+# --- Performance Settings ---
+
+# Recommended max memory and eviction policy (in redis.conf)
+maxmemory 2gb
+maxmemory-policy allkeys-lru
+
+# --- Profiling Slow Commands ---
+
+# View the last 10 slowest commands
+redis-cli SLOWLOG get 10
+
+# Redis 8: New Features and Enhancements
+
+# --- Enhanced Server-Side Functions ---
+
+# safe_divide.lua
+#!lua name=math_utils
+redis.register_function('safe_divide', function(keys, args)
+  local num = tonumber(args[1])
+  local den = tonumber(args[2])
+  if den == 0 then
+    return "divide-by-zero error"
+  end
+  return num / den
+end)
+
+# Load the Lua function
+redis-cli FUNCTION LOAD "$(cat safe_divide.lua)"
+
+# Call the function
+redis-cli FCALL safe_divide 0 100 5
+
+# --- Advanced Pub/Sub ---
+
+# Publisher
+redis-cli PUBLISH notifications "New update available!"
+
+# Subscriber
+redis-cli SUBSCRIBE notifications
+
+# --- Better Observability ---
+
+# View Redis stats
+redis-cli INFO stats
+
+# View top 5 slow commands
+redis-cli SLOWLOG GET 5
+
+# --- Redis Stack Features (Modules on Top of Redis 8) ---
+
+# Install Redis Stack on macOS using Homebrew
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+brew tap redis-stack/redis-stack
+brew install redis-stack
+
+# Stop any existing Redis service
+brew services stop redis
+
+# Start Redis Stack server
+redis-stack-server
+
+# Connect with redis-cli
+redis-cli
+
+# Check loaded modules
+redis-cli MODULE LIST
+
+# --- Vector Search with RediSearch ---
+
+# Create a vector index
+FT.CREATE products_idx ON HASH PREFIX 1 product: SCHEMA embedding VECTOR FLAT 6 DIM 4 TYPE FLOAT32 DISTANCE_METRIC COSINE
+
+# Add a product with embedding
+HSET product:101 name "Running Shoe" embedding "\x3f\x80\x00\x00\x3f\x00\x00\x00\x3f\x40\x00\x00\x3f\x20\x00\x00"
+
+# Search similar products
+FT.SEARCH products_idx "*=>[KNN 2 @embedding $vec AS score]" PARAMS 2 vec "\x3f\x80\x00\x00\x3f\x00\x00\x00\x3f\x40\x00\x00\x3f\x20\x00\x00" DIALECT 2
+
+# --- JSON with RedisJSON ---
+
+# Set a JSON document
+JSON.SET user:1 $ '{"name":"Karnish","age":35,"email":"karnish@databasegyan.com"}'
+
+# Get the JSON document
+JSON.GET user:1 $
+
+# Create JSON index
+FT.CREATE user_idx ON JSON PREFIX 1 user: SCHEMA $.name AS name TEXT $.age AS age NUMERIC
+
+# Search over JSON data
+FT.SEARCH user_idx "@name:Karnish"
+
+# --- Bloom Filter ---
+
+# Reserve a Bloom filter
+BF.RESERVE known_spammers 0.01 1000000
+
+# Add an element
+BF.ADD known_spammers "bot@databasegyan.com"
+
+# Check membership
+BF.EXISTS known_spammers "bot@databasegyan.com"
+
+# --- Cuckoo Filter ---
+
+# Reserve a Cuckoo filter
+CF.RESERVE temp_bans 100000
+
+# Add an element
+CF.ADD temp_bans user:1234
+
+# Check membership
+CF.EXISTS temp_bans user:1234
+
+# Delete an element
+CF.DEL temp_bans user:1234
+
+# --- Count-Min Sketch ---
+
+# Initialize sketch
+CMS.INITBYPROB error_counts 0.001 0.99
+
+# Increment counts
+CMS.INCRBY error_counts "404" 5
+
+# Query counts
+CMS.QUERY error_counts "404"
+
+# --- Top-K Sketch ---
+
+# Reserve a Top-K
+TOPK.RESERVE trending_keywords 10 2000 7 0.9
+
+# Add items
+TOPK.ADD trending_keywords "redis" "ai" "redis" "cloud"
+
+# List top items
+TOPK.LIST trending_keywords
+
+# --- TDigest ---
+
+# Create TDigest
+TDIGEST.CREATE api_latency COMPRESSION 100
+
+# Add samples
+TDIGEST.ADD api_latency 250 1
+
+# Query 95th percentile
+TDIGEST.QUANTILE api_latency 0.95
+
+# Backing Up Redis: Protecting What Matters Most
+
+# --- RDB Snapshot Backup ---
+
+# Trigger a manual RDB snapshot
+redis-cli SAVE
+
+# On macOS (Apple Silicon): Copy the dump file with a timestamp
+cp /opt/homebrew/var/db/redis/dump.rdb /backups/dump-$(date +%F).rdb
+
+# On Linux (Ubuntu/Debian): Copy the dump file with a timestamp
+cp /var/lib/redis/dump.rdb /backups/dump-$(date +%F).rdb
+
+# (Optional) Upload to cloud or backup server using tools like AWS CLI, azcopy, gsutil, or rsync
+# Example AWS S3:
+aws s3 cp /backups/dump-$(date +%F).rdb s3://my-redis-backups/
+
+# Example Azure Blob:
+az storage blob upload --container-name redis-backups --file /backups/dump-$(date +%F).rdb --name dump-$(date +%F).rdb
+
+# Example Google Cloud:
+gsutil cp /backups/dump-$(date +%F).rdb gs://my-redis-backups/
+
+# Example rsync to backup server:
+rsync -avz /backups/dump-$(date +%F).rdb user@backup-server:/opt/redis-backups/

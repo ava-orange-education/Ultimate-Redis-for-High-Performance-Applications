@@ -1,0 +1,725 @@
+Chapter 5
+
+####################################################################################################################################
+Built-in Redis Monitoring Commands
+
+General Server Information
+# Get comprehensive information about the Redis server
+redis-cli INFO
+
+
+# Get only memory-specific information
+redis-cli INFO memory
+
+
+Real-Time Command Debugging
+# Stream every command processed by the Redis server
+# NOTE: Press Ctrl+C to stop monitoring
+redis-cli MONITOR
+
+
+Working with the Slow Log
+# Get the latest 10 slow log entries
+redis-cli SLOWLOG GET 10
+
+# Get the number of entries in the slow log
+redis-cli SLOWLOG LEN
+
+
+# Clear all entries from the slow log
+redis-cli SLOWLOG RESET
+
+
+# Set the threshold for slow commands (in microseconds)
+# Only commands taking longer than 10ms (10000 microseconds) will be logged
+redis-cli CONFIG SET slowlog-log-slower-than 10000
+
+
+# Set the maximum number of slow log entries to keep
+redis-cli CONFIG SET slowlog-max-len 128
+
+
+Connected Clients Monitoring
+# Get the list of all clients currently connected to the Redis server
+redis-cli CLIENT LIST
+
+# Filter clients based on IP address (example: 192.168.1.10)
+redis-cli CLIENT LIST | grep 192.168.1.10
+
+
+####################################################################################################################################
+ Third-Party Monitoring Tools
+
+
+Installing RedisInsight on CentOS using Docker
+
+Step 1: Set up Docker Repository
+# Install plugin for managing DNF repositories
+sudo dnf -y install dnf-plugins-core
+
+# Add Docker's official repository to DNF sources
+sudo dnf config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo
+
+
+Step 2: Install Docker Engine
+# Install Docker packages and plugins
+sudo dnf install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+Note: During installation, if prompted to accept the GPG key, make sure the fingerprint matches:
+060A 61C5 1B55 8A7F 742B 77AA C52F EB6B 621E 9F35
+Accept only if it matches.
+
+ Step 3: Start Docker Service
+ # Enable Docker to start on system boot and start it immediately
+sudo systemctl enable --now docker
+
+If you don’t want Docker to auto-start on boot, use this instead:
+sudo systemctl start docker
+
+
+Step 4: Verify Docker Installation
+# Run a test container to verify Docker is working correctly
+sudo docker run hello-world
+
+
+Step 5: Install RedisInsight via Docker
+# Pull the latest RedisInsight image from Docker Hub
+sudo docker pull redis/redisinsight:latest
+
+
+# Start RedisInsight in a Docker container
+sudo docker run -p 5540:5540 --name redisinsight redis/redisinsight:latest
+
+Explanation:
+-p 5540:5540: Maps port 5540 of the container to your local machine
+--name redisinsight: Names the container for easy reference
+
+
+Step 6: Access RedisInsight Dashboard
+Open your browser and visit:
+
+http://localhost:5540
+
+You’ll now see the RedisInsight web interface where you can connect to your Redis server and begin visual monitoring.
+
+
+
+
+####################################################################################################################################
+ Installing RedisInsight on Ubuntu (Using Docker)
+
+ Step 1: Pull the RedisInsight Docker Image
+ # Pull the latest RedisInsight image from Docker Hub
+sudo docker pull redis/redisinsight:latest
+
+
+If Docker is not already installed on your system, follow the next steps to install it.
+
+
+Step 2: Install Docker on Ubuntu (if not already installed)
+Set up Docker’s APT repository and install Docker Engine.
+
+# Update package list and install required packages
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl
+
+# Create the keyrings directory
+sudo install -m 0755 -d /etc/apt/keyrings
+
+# Add Docker’s official GPG key
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+# Add Docker’s repository to APT sources
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo \"$VERSION_CODENAME\") stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+# Update package list again
+sudo apt-get update
+
+
+
+Step 3: Install Docker Engine
+# Install Docker and related components
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+
+Step 4: Verify Docker Installation
+# Run the hello-world test container
+sudo docker run hello-world
+
+This confirms Docker is working correctly on your machine.
+
+
+
+Step 5: Run RedisInsight Docker Container
+To run RedisInsight with persistent storage and enable communication with Redis running on the host machine, use the following command:
+
+
+# Run RedisInsight container with host networking and persistent volume
+sudo docker run --network=host -d --name redisinsight -p 5540:5540 -v redisinsight:/data redis/redisinsight:latest
+
+
+
+Explanation:
+
+--network=host: Allows RedisInsight to access Redis running on the host.
+-v redisinsight:/data: Ensures RedisInsight data is stored persistently.
+-p 5540:5540: Exposes RedisInsight on port 5540.
+
+
+
+Step 6: Access RedisInsight Dashboard
+Open your browser and visit:
+
+http://localhost:5540
+
+
+To check the health status of the container:
+
+http://localhost:5540/api/health/
+
+
+
+Troubleshooting
+If you receive a connection error while adding a Redis instance in RedisInsight, it may be because Redis is running on the host, and RedisInsight is in Docker. This is resolved using the --network=host flag as shown above.
+This setup allows your Docker container to access all services running on your localhost, including your Redis server.
+
+
+
+####################################################################################################################################
+Installing Prometheus and Grafana on macOS
+
+
+Step 1: Install Grafana on macOS
+# Update Homebrew
+brew update
+
+# Install Grafana
+brew install grafana
+
+
+
+Grafana is typically installed in:
+/usr/local/Cellar/grafana/[version] (Intel-based Macs)
+
+/opt/homebrew/Cellar/grafana/[version] (Apple Silicon)
+
+
+# Start Grafana as a background service (auto-starts on boot)
+brew services start grafana
+
+
+Open Grafana in your browser:
+http://localhost:3000
+(Default credentials: admin / admin)
+
+
+Step 2: Install Prometheus
+
+# Install Prometheus using Homebrew
+brew install prometheus
+
+
+# Start Prometheus as a background service
+brew services start prometheus
+
+
+Visit Prometheus dashboard:
+http://localhost:9090
+
+
+
+Step 3: Install Redis Exporter
+Redis Exporter acts as a bridge between Redis and Prometheus, exposing Redis metrics in a Prometheus-compatible format.
+
+# Clone the Redis Exporter repository
+git clone https://github.com/oliver006/redis_exporter.git
+
+# Navigate into the cloned directory
+cd redis_exporter
+
+# Build the Redis Exporter binary (requires Go)
+go build .
+
+# Verify installation
+./redis_exporter --version
+
+
+# Run Redis Exporter (exposes metrics on port 9121)
+./redis_exporter
+
+
+Open in browser to verify:
+http://localhost:9121/metrics
+
+
+
+Step 4: Configure Prometheus to Scrape Redis Metrics
+Edit your Prometheus config file (usually located at /usr/local/etc/prometheus.yml or /opt/homebrew/etc/prometheus.yml depending on Mac type).
+
+Add the Redis Exporter to scrape_configs section:
+
+scrape_configs:
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['localhost:9121']
+
+
+
+Save the file and restart Prometheus to apply changes:
+
+# Restart Prometheus service
+brew services restart prometheus
+
+
+####################################################################################################################################
+ Installing Prometheus and Grafana on Ubuntu
+
+Check System Architecture
+
+# Check if your system is amd64 (x86_64) or ARM
+uname -m
+
+If the output is x86_64, you’re on amd64. If it says aarch64, your system is ARM-based.
+
+
+
+Install Prometheus
+Step 1: Update packages
+
+sudo apt update
+
+
+Step 2: Create Prometheus user and group
+sudo groupadd --system prometheus
+sudo useradd -s /sbin/nologin --system -g prometheus prometheus
+
+
+Step 3: Create directories
+sudo mkdir /etc/prometheus
+sudo mkdir /var/lib/prometheus
+
+
+Step 4: Download Prometheus (v2.43.0 shown as example)
+wget https://github.com/prometheus/prometheus/releases/download/v2.43.0/prometheus-2.43.0.linux-amd64.tar.gz
+
+Tip: Visit https://prometheus.io/download/ to get the latest version.
+
+
+Step 5: Extract the archive
+tar vxf prometheus*.tar.gz
+cd prometheus-2.43.0.linux-amd64/
+
+
+Step 6: Move binaries and set permissions
+sudo mv prometheus /usr/local/bin/
+sudo mv promtool /usr/local/bin/
+sudo chown prometheus:prometheus /usr/local/bin/prometheus
+sudo chown prometheus:prometheus /usr/local/bin/promtool
+
+
+
+Step 7: Move config directories
+sudo mv consoles /etc/prometheus
+sudo mv console_libraries /etc/prometheus
+sudo mv prometheus.yml /etc/prometheus
+
+
+
+Step 8: Set permissions for config and data
+sudo chown -R prometheus:prometheus /etc/prometheus
+sudo chown -R prometheus:prometheus /var/lib/prometheus
+
+
+Step 9: Create systemd service file
+sudo vim /etc/systemd/system/prometheus.service
+
+
+Paste the following:
+[Unit]
+Description=Prometheus
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=prometheus
+Group=prometheus
+Type=simple
+ExecStart=/usr/local/bin/prometheus \
+    --config.file=/etc/prometheus/prometheus.yml \
+    --storage.tsdb.path=/var/lib/prometheus/ \
+    --web.console.templates=/etc/prometheus/consoles \
+    --web.console.libraries=/etc/prometheus/console_libraries
+
+[Install]
+WantedBy=multi-user.target
+
+
+
+Step 10: Reload systemd and start Prometheus
+sudo systemctl daemon-reload
+sudo systemctl enable prometheus
+sudo systemctl start prometheus
+
+
+Step 11: Verify and allow access
+sudo systemctl status prometheus
+sudo ufw allow 9090/tcp
+
+Access Prometheus at:
+http://localhost:9090
+or
+http://<your_server_ip>:9090
+
+
+Install Grafana on Ubuntu
+
+Step 1: Add Grafana repo and GPG key
+sudo apt-get install -y software-properties-common
+wget -q -O - https://packages.grafana.com/gpg.key | sudo apt-key add -
+sudo add-apt-repository "deb https://packages.grafana.com/oss/deb stable main"
+sudo apt update
+
+
+
+Step 2: Install Grafana
+sudo apt install grafana -y
+
+
+Step 3: Start and enable Grafana
+
+sudo systemctl start grafana-server
+sudo systemctl enable grafana-server
+sudo systemctl status grafana-server
+
+Open Grafana at:
+http://localhost:3000
+(Default credentials: admin / admin)
+
+
+Install Redis Exporter on Ubuntu
+
+Step 1: Install Golang
+sudo add-apt-repository ppa:longsleep/golang-backports -y
+sudo apt update
+sudo apt install golang-go -y
+go version
+
+
+
+Step 2: Clone Redis Exporter and build
+git clone https://github.com/oliver006/redis_exporter.git
+cd redis_exporter
+go build .
+
+
+Step 3: Move binary to system path
+sudo cp redis_exporter /usr/bin/
+
+
+Step 4: Create systemd unit for Redis Exporter
+sudo vim /etc/systemd/system/redis_exporter.service
+
+
+Paste and edit as needed:
+[Unit]
+Description=Redis Exporter
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=root
+Group=root
+Type=simple
+ExecStart=/usr/bin/redis_exporter \
+  -web.listen-address ":9121" \
+  -redis.addr "redis://127.0.0.1:6379" \
+  -redis.password ""
+
+[Install]
+WantedBy=multi-user.target
+
+
+Step 5: Start Redis Exporter
+sudo systemctl daemon-reload
+sudo systemctl enable redis_exporter
+sudo systemctl start redis_exporter
+
+
+Check in browser:
+http://localhost:9121/metrics
+
+
+Configure Prometheus to scrape Redis Exporter
+Edit /etc/prometheus/prometheus.yml and add:
+
+scrape_configs:
+  - job_name: 'redis_exporter'
+    static_configs:
+      - targets: ['localhost:9121']
+
+
+
+sudo systemctl restart prometheus
+
+
+
+####################################################################################################################################
+Installing Prometheus and Grafana on CentOS
+
+Prerequisites
+# Update system packages
+sudo yum update -y
+
+# Install necessary tools
+sudo yum install wget curl -y
+
+# Allow Prometheus and Grafana ports through firewall
+sudo firewall-cmd --permanent --add-port=9090/tcp  # Prometheus
+sudo firewall-cmd --permanent --add-port=3000/tcp  # Grafana
+sudo firewall-cmd --reload
+
+
+
+Installing Prometheus
+Step 1: Create Prometheus user
+
+sudo useradd --no-create-home --shell /bin/false prometheus
+
+
+Step 2: Download and extract Prometheus
+# Download the latest stable version (adjust if newer is available)
+wget https://github.com/prometheus/prometheus/releases/download/v3.2.1/prometheus-3.2.1.linux-amd64.tar.gz
+
+# Extract
+tar -xvzf prometheus-3.2.1.linux-amd64.tar.gz
+cd prometheus-3.2.1.linux-amd64
+
+
+
+Step 3: Move binaries and set ownership
+sudo mv prometheus promtool /usr/local/bin/
+sudo chown prometheus:prometheus /usr/local/bin/prometheus
+sudo chown prometheus:prometheus /usr/local/bin/promtool
+
+
+
+Step 4: Set up config directory and config file
+sudo mkdir /etc/prometheus
+sudo vim /etc/prometheus/prometheus.yml
+
+
+
+Paste the following configuration:
+global:
+  scrape_interval: 10s
+
+scrape_configs:
+  - job_name: 'prometheus_master'
+    scrape_interval: 5s
+    static_configs:
+      - targets: ['localhost:9090']
+
+
+
+Save and exit, then:
+sudo chown prometheus:prometheus /etc/prometheus/prometheus.yml
+
+
+Step 5: Create Prometheus service
+sudo vim /etc/systemd/system/prometheus.service
+
+
+Paste the following content:
+[Unit]
+Description=Prometheus
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=prometheus
+Group=prometheus
+Type=simple
+ExecStart=/usr/local/bin/prometheus \
+  --config.file /etc/prometheus/prometheus.yml \
+  --storage.tsdb.path /var/lib/prometheus/ \
+  --web.console.templates=/etc/prometheus/consoles \
+  --web.console.libraries=/etc/prometheus/console_libraries
+
+[Install]
+WantedBy=multi-user.target
+
+Step 6: Enable and start Prometheus
+sudo systemctl daemon-reload
+sudo systemctl enable --now prometheus
+sudo systemctl status prometheus
+
+
+Step 7: Access Prometheus
+Open in browser:
+
+http://localhost:9090
+
+
+
+Installing Grafana on CentOS
+Step 1: Add Grafana repository
+
+sudo tee /etc/yum.repos.d/grafana.repo <<EOF
+[grafana]
+name=Grafana
+baseurl=https://packages.grafana.com/oss/rpm
+repo_gpgcheck=1
+enabled=1
+gpgcheck=1
+gpgkey=https://packages.grafana.com/gpg.key
+EOF
+
+
+
+Step 2: Install and start Grafana
+sudo yum install -y grafana
+sudo systemctl enable --now grafana-server
+sudo systemctl status grafana-server
+
+
+
+Step 3: Access Grafana
+Open in browser:
+http://<server-ip>:3000
+
+
+Default Login:
+Username: admin
+Password: admin (You will be prompted to change it)
+
+
+
+Configuring Prometheus to Monitor Redis
+Step 1: Install Redis Exporter
+
+# Download the Redis exporter binary (adjust architecture if needed)
+wget https://github.com/oliver006/redis_exporter/releases/download/v1.67.0/redis_exporter-v1.67.0.linux-arm64.tar.gz
+
+# Extract
+tar -xvzf redis_exporter-v1.67.0.linux-arm64.tar.gz
+cd redis_exporter-v1.67.0.linux-arm64
+
+# Move binary to system path
+sudo mv redis_exporter /usr/local/bin/
+
+
+
+Step 2: Run Redis Exporter
+cd /usr/local/bin/
+./redis_exporter --redis.addr=redis://localhost:6379 &
+
+
+You can verify it's running by visiting:
+http://localhost:9121/metrics
+
+
+Step 3: Configure Prometheus to scrape Redis
+Edit the configuration:
+sudo vim /etc/prometheus/prometheus.yml
+
+
+Add the Redis scrape job:
+- job_name: 'redis'
+  static_configs:
+    - targets: ['localhost:9121']
+
+
+
+Save and restart Prometheus:
+sudo systemctl restart prometheus
+
+
+####################################################################################################################################
+Installing Prometheus and Grafana on Windows
+
+Step 1: Install Prometheus on Windows
+Go to the official Prometheus downloads page.
+
+Download the Windows zip file.
+
+Extract the zip to C:\Prometheus or a directory of your choice.
+
+
+Step 2: Configure Prometheus
+Open the C:\Prometheus\prometheus.yml file in Notepad or any text editor.
+
+Add the following scrape job configuration for Redis Exporter
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['localhost:9121']
+
+Save and close the file.
+
+
+Step 3: Run Prometheus
+Open Command Prompt (as Administrator).
+
+Navigate to the Prometheus directory:
+cd C:\Prometheus
+
+
+Start Prometheus using:
+prometheus.exe --config.file=prometheus.yml
+
+
+Open your browser and go to:
+👉 http://localhost:9090
+You should see the Prometheus web UI.
+
+Installing Grafana on Windows
+Download Grafana from the official site.
+
+Choose the Windows installer (MSI).
+
+Run the installer and complete the installation.
+
+
+To start Grafana:
+"C:\Program Files\GrafanaLabs\grafana\bin\grafana-server.exe"
+
+
+Open http://localhost:3000 in your browser
+Default login:
+Username: admin
+Password: admin (You will be prompted to change this.)
+
+ Installing Redis Exporter on Windows
+
+ Prerequisites
+Install Go (Golang) for Windows from:
+https://go.dev/dl/
+
+Confirm Go is installed correctly:
+
+go version
+
+
+Step 1: Download Redis Exporter Source Code
+Open Command Prompt or PowerShell and run:
+git clone https://github.com/oliver006/redis_exporter.git
+cd redis_exporter
+go build .
+This will generate a redis_exporter.exe binary in the current folder.
+
+Step 2: Run Redis Exporter
+Once the binary is built, run:
+redis_exporter.exe --web.listen-address=":9121" --redis.addr="redis://localhost:6379"
+
+
+You should now see Redis metrics exposed at:
+http://localhost:9121/metrics

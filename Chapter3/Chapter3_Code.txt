@@ -1,0 +1,169 @@
+Chapter 3
+
+
+Installing Redis
+This chapter provides detailed instructions for installing Redis on various operating systems. Each section includes terminal commands and best practices to help you get started confidently, whether you're using Linux, macOS, or Windows.
+
+
+
+Checking the Operating System (Linux)
+
+# Check the OS name and version
+cat /etc/os-release
+
+
+
+Installing Redis on CentOS
+
+# Update CentOS packages
+sudo dnf update -y
+
+# Install Redis
+sudo dnf install redis -y
+
+# Enable and start the Redis service
+sudo systemctl enable redis
+sudo systemctl start redis
+
+# Verify Redis status
+sudo systemctl status redis
+
+
+Installing Redis on Ubuntu
+
+
+# Update local package index
+sudo apt update
+
+# Install Redis server
+sudo apt install redis-server
+
+# Edit Redis config to set correct supervision (Ubuntu uses systemd)
+sudo vim /etc/redis/redis.conf
+
+# Inside the config file, set:
+# supervised systemd
+
+# Restart Redis to apply config changes
+sudo systemctl restart redis.service
+
+# Check Redis status
+sudo systemctl status redis
+
+
+Installing Redis on macOS
+
+
+# Check if Homebrew is installed
+brew --version
+
+# Install Redis using Homebrew
+brew install redis
+
+# Start Redis as a background service
+brew services start redis
+
+# Verify that Redis is running
+brew services info redis
+
+# Alternatively, run Redis manually
+redis-server
+
+
+
+Installing Redis on Windows (via WSL)
+
+
+# Check Windows version (in PowerShell)
+systeminfo | findstr /B /C:"OS Name" /B /C:"OS Version"
+
+# Install WSL (Windows Subsystem for Linux)
+wsl --install
+
+# Optional: Install a specific Linux distro
+wsl --install -d <Distribution Name>
+
+# List available Linux distributions
+wsl --list --online
+
+# After WSL is installed, open Ubuntu and set up username/password
+Once inside the Ubuntu terminal in WSL:
+
+# Update and upgrade packages
+sudo apt update && sudo apt upgrade
+
+# Add Redis GPG key
+curl -fsSL https://packages.redis.io/gpg | sudo gpg --dearmor -o /usr/share/keyrings/redis-archive-keyring.gpg
+
+# Add Redis repository to APT sources
+echo "deb [signed-by=/usr/share/keyrings/redis-archive-keyring.gpg] https://packages.redis.io/deb $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/redis.list
+
+# Update APT index and install Redis
+sudo apt-get update
+sudo apt-get install redis
+
+# Start Redis server
+sudo service redis-server start
+
+# Verify Redis status
+sudo service redis-server status
+
+# Connect to Redis
+redis-cli
+
+# Test connection
+ping
+
+
+Securing Redis (All OS)
+
+
+1.Edit Redis Configuration File
+
+# Linux (Ubuntu/CentOS)
+sudo vim /etc/redis/redis.conf
+# or
+sudo vim /etc/redis/redis/redis.conf
+
+2.Set a Strong Password
+
+Find and update the following line:
+
+requirepass YourStrongPasswordHere
+
+3.Bind to Localhost
+
+Ensure this line exists and is uncommented:
+
+bind 127.0.0.1
+
+4.Restart Redis Service
+
+# CentOS
+sudo systemctl restart redis
+
+# Ubuntu
+sudo systemctl restart redis.service
+
+# macOS (Homebrew)
+brew services restart redis
+
+# Windows (WSL or Redis as Service)
+sudo service redis-server restart
+# or, if installed as a native Windows service:
+sc stop Redis && sc start Redis
+
+
+Verifying Redis Installation
+
+# Launch Redis CLI
+redis-cli
+
+# Test connection
+ping
+# Should return: PONG
+
+
+
+
+

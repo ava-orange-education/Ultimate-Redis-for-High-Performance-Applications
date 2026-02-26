@@ -1,0 +1,232 @@
+Chapter12_Code
+
+# AWS ElastiCache for Redis
+# Step-by-Step: Setting Up Redis with ElastiCache
+
+# Step 1: Log in to the AWS Console
+# Go to https://console.aws.amazon.com and log in with your credentials.
+# Make sure you’re in the right AWS region—this is important because your Redis cluster will be deployed in that region.
+
+# Step 2: Open the ElastiCache Dashboard
+# In the AWS Management Console, search for ElastiCache in the search bar and select ElastiCache from the results.
+# On the ElastiCache home page, click on “Redis” in the left panel (ElastiCache supports both Redis and Memcached).
+
+# Step 3: Click “Redis OSS caches.”
+# Click the “Create cache” button.
+# You will now see the deployment option:
+# Serverless
+# Design your own cache
+
+# Step 4: Choose the creation method
+# Easy create
+# Cluster cache
+# Restore from backup
+
+# Step 5: You’ll now see two setup options:
+# Cluster mode disabled (Single Node or Primary-Replica) – good for simpler use cases.
+# Cluster mode enabled (Sharded Cluster) – recommended for high-scale, distributed applications.
+
+# Step 6: Configure Cluster Details
+
+# Step 7: Choose Network Settings
+# VPC: Choose the same VPC as your application or create a new one.
+# Subnet group: If this is your first time, you may need to create a subnet group:
+# Go to “Subnet groups” > Create Subnet Group
+# Give it a name, select the VPC, and add at least two subnets from different Availability Zones.
+# Ensure your application (e.g., EC2 instance, Lambda) is in the same VPC so it can access the Redis instance.
+
+# Step 8: Set Access Controls
+# Security Group: You can either create a new security group or select an existing one.
+# Make sure the security group allows inbound access to port 6379 from your application’s IP or security group.
+
+# Step 9: Enable automated backup if required 
+# You have the option to enable automated backup.
+# You can specify a retention period and specify backup window.
+
+# Step 10: Enable Logs if required 
+# You have the option to enable slow and engine logs.
+
+# Step 11: Finalize and Launch
+# Review all your settings.
+# Click “Create”.
+# It will take a few minutes to launch your Redis cluster.
+
+# Step 12: Connect to Your Redis Cluster
+# Once your cluster is up and running:
+# Go to the Clusters section under ElastiCache.
+# Click on your Redis cluster name.
+# You’ll find the Primary Endpoint (hostname + port), e.g.:
+# master.my-redis-cluster.xyz123.aps1.cache.amazonaws.com:6379
+# Replica endpoint, e.g.:
+# replica.my-redis-cluster.xyz123.aps1.cache.amazonaws.com:6379
+
+# Step 13: Connect Using redis-cli (From EC2)
+# To connect using the Redis CLI:
+# Launch an EC2 instance in the same VPC.
+# SSH into it.
+# Install Redis tools:
+sudo yum install -y redis
+
+# Connect using:
+redis-cli -h <endpoint> -p 6379
+
+# If you’ve enabled Redis AUTH, add:
+redis-cli -a <your_password> -h <endpoint>
+
+# Using AWS CloudShell to Connect to ElastiCache
+# In addition to using an EC2 instance, AWS also provides a browser-based terminal environment called CloudShell,
+# which is perfect for running administrative commands without launching a separate server.
+
+
+# GCP MemoryStore for Redis
+# Step-by-Step: Deploying Redis on GCP with MemoryStore
+
+# Step 1: Open the Google Cloud Console
+# Go to: https://console.cloud.google.com
+
+# Step 2: Enable the Required APIs
+# Before you begin, make sure the MemoryStore API is enabled.
+# Navigate to APIs & Services > Library
+# Search for “Google Cloud MemoryStore for Redis API”
+# Click Enable
+
+# Alternatively, enable via Cloud Shell:
+gcloud services enable redis.googleapis.com
+
+# Step 3: Create a Redis Instance via Console
+# Go to MemoryStore > Redis
+# Click Create Instance
+# Fill out the form and click Create
+
+# Equivalent command line:
+gcloud redis instances create --project=bold-potential-463214-t1 my-redis-instance \
+  --tier=basic \
+  --size=1 \
+  --region=asia-south1 \
+  --redis-version=redis_7_0 \
+  --network=projects/bold-potential-463214-t1/global/networks/default \
+  --connect-mode=DIRECT_PEERING \
+  --display-name="my-redis-instance" \
+  --maintenance-window-day=SATURDAY \
+  --maintenance-window-hour=18
+
+# Obtain Connection Details:
+# Once the instance is created, go to its details page.
+# Note the internal IP and Port (e.g. 10.193.83.123:6379)
+
+# Step 4: Connect to the Redis Instance
+
+# Check available projects:
+gcloud projects list
+
+# Set your active project:
+gcloud config set project "bold-potential-463214-t1"
+
+# GCP MemoryStore uses private IPs, so connect from a VM in the same VPC.
+
+# Option A: From a Compute Engine VM
+gcloud compute instances create redis-client-vm \
+  --zone=asia-south1-c \
+  --machine-type=e2-micro \
+  --image-family=debian-11 \
+  --image-project=debian-cloud \
+  --tags=redis-client \
+  --network=default \
+  --project=bold-potential-463214-t1
+
+# Note: If prompted with error like below:
+# Error: API [compute.googleapis.com] not enabled on project
+# Just type `y` in Cloud Shell and press Enter to enable and retry.
+
+# Step 4.2: SSH into the instance:
+gcloud compute ssh redis-client-vm
+
+# Step 4.3: Install Redis CLI:
+sudo apt update
+sudo apt install -y redis-tools
+
+# Step 4.4: Connect using internal IP:
+redis-cli -h 10.193.83.123
+
+# Step 5: Set and Get a Value
+# Run inside Redis CLI:
+SET book "Redis in GCP"
+# Output:
+# OK
+
+GET book
+# Output:
+# "Redis in GCP"
+
+
+
+# Azure Cache for Redis
+# Step-by-Step: Deploying Redis on Azure Cache
+
+# --- Pre-Requisite: Create Virtual Network (VNet) ---
+
+# Navigate to Azure Portal: https://portal.azure.com
+# On the left-hand menu → Click “Create a resource”
+# In the search bar, type: Virtual Network → Select it → Click “Create”
+
+# --- Basics Tab ---
+# Subscription: Select your subscription
+# Resource Group: Choose existing or click “Create new”
+# Name: redis-vnet
+# Region: Select region for Redis deployment
+
+# --- IP Addresses Tab ---
+# Address Space: Default is 10.0.0.0/16
+# Add Subnet:
+# Name: redis-subnet
+# Subnet Range: 10.0.1.0/24
+
+# --- Security Tab ---
+# Leave defaults unless custom firewall/Bastion/DDoS required
+
+# --- Review + Create ---
+# Click Review + Create → After validation, click Create
+
+# --- Step 1: Log in to Azure Portal ---
+# Go to: https://portal.azure.com
+# Ensure correct subscription, region, and resource group selected
+
+# --- Step 2: Create Azure Redis Cache ---
+# In the search bar: type “Azure Cache for Redis” → Click “Create”
+# Fill required values (DNS name, tier, location, etc.)
+# Click Next for Networking, Advanced, etc.
+# After validation completes → Click Create
+# (Provisioning may take a few minutes)
+
+# --- Step 3: Connect to Redis from Client VM ---
+
+# Go to Azure Portal → Create Virtual Machine for testing
+# In search bar: type “Virtual Machine” → Click “+ Add”
+# Fill VM basic details and deploy
+
+# SSH into your VM (use Azure Cloud Shell or external terminal):
+# Example for Linux/macOS:
+ssh <your-vm-username>@<your-vm-public-ip>
+
+# Optional: Validate private DNS entry for Redis
+nslookup redis-demo-v1.privatelink.redis.cache.windows.net
+# If this doesn’t return a 10.x.x.x IP → Check DNS zone and endpoint linkage
+
+# --- Install Redis CLI on the VM ---
+sudo apt update
+sudo apt install -y redis-tools
+
+# --- Connect to Azure Redis (TLS connection) ---
+redis-cli -p 6380 -h redis-demo-v1.redis.cache.windows.net -a accesskey --tls
+
+# --- Once Connected: Set and Get a Value ---
+SET azure "works!"
+# Output:
+# OK
+
+GET azure
+# Output:
+# "works!"
+
+
+

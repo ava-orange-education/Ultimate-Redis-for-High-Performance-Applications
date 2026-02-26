@@ -1,0 +1,800 @@
+Chapter 4 
+
+####################################################################################################################################
+Connecting to Redis
+
+Connecting to Local Redis Server
+# Open your terminal (Linux, macOS, or WSL) and run:
+redis-cli
+
+# Once connected, test the connection using:
+127.0.0.1:6379> PING
+
+# Expected response:
+# PONG
+# If you receive PONG, it means your Redis server is running and responding properly on the default port 6379.
+
+
+Connecting to a Remote Redis Server
+# Syntax to connect to a remote Redis server
+redis-cli -h <hostname> -p <port>
+
+# Example:
+redis-cli -h 192.168.1.100 -p 6380
+
+# Replace <hostname> with the IP address or domain name of the server, and <port> with the port number Redis is running on.
+# Tip: If authentication is enabled, you can also pass the password like this:
+
+redis-cli -h 192.168.1.100 -p 6380 -a <your_password>
+
+
+Connecting to a Local Redis Server
+To begin, you can use redis-cli commands directly inside a shell script. Below is an example of how to connect to a local Redis server and test the connection:
+
+#!/bin/bash
+# Connect to Redis and test the connection with a PING command
+response=$(redis-cli PING)
+# Check the response from Redis
+if [ "$response" = "PONG" ]; then
+  echo "Connected to Redis successfully!"
+else
+  echo "Failed to connect to Redis. Please check if the Redis server is running."
+fi
+
+
+####################################################################################################################################
+Connecting to a Remote Redis Server
+If your Redis instance is hosted on a different machine or uses a non-default port, you can modify the shell script to connect remotely:
+
+#!/bin/bash
+# Connect to a remote Redis server and check the connection
+response=$(redis-cli -h <hostname> -p <port> PING)
+
+# Replace <hostname> with the IP address or domain name and <port> with the port number
+if [ "$response" = "PONG" ]; then
+  echo "Connected to Redis on <hostname> successfully!"
+else
+  echo "Failed to connect to Redis on <hostname>. Please check the server and port settings."
+fi
+
+
+Replace Placeholder Values:
+<hostname> = The IP address or DNS name of the remote Redis server
+<port>     = The Redis port number (default is 6379)
+This version allows you to test remote connectivity — an essential check when deploying or managing Redis in distributed environments.
+
+
+
+####################################################################################################################################
+Connecting to Redis with PHP
+
+
+Method 1: Using phpinfo() (Web Environment)
+Filename: info.php
+Applicable On: All OS (Apache/Nginx with PHP)
+
+<?php
+phpinfo();
+?>
+
+Open this file in your browser and search for "redis".
+If you see a section titled redis, the PhpRedis extension is installed and active.
+
+Method 2: Using extension_loaded() (Command Line or Web)
+Filename: check_redis_extension.php
+Applicable On: All OS
+
+<?php
+if (extension_loaded('redis')) {
+    echo "PhpRedis is installed and enabled!";
+} else {
+    echo "PhpRedis is not installed.";
+}
+?>
+
+
+####################################################################################################################################
+Installing PhpRedis
+
+Installing PhpRedis on macOS (via Homebrew)
+# Step 1: Install PHP (if not already installed)
+brew install php
+
+# Step 2: Install php-pear (used by pecl)
+brew install php-pear
+
+# Step 3: Install PhpRedis using pecl
+pecl install redis
+
+# Step 4: Enable PhpRedis extension
+# Find your php.ini file using:
+php --ini
+
+# Open php.ini and add the following line:
+# extension=redis.so
+
+# Step 5: Restart your web server (if applicable)
+# For example, if using Apache:
+sudo apachectl restart
+
+
+####################################################################################################################################
+Installing PhpRedis on Ubuntu/Debian
+# Step 1: Update package list
+sudo apt-get update
+
+# Step 2: Install PHP and dev packages (if not already installed)
+sudo apt-get install php php-pear php-dev
+
+# Step 3: Install PhpRedis using pecl
+sudo pecl install redis
+
+
+You may encounter errors during pecl install redis. Below are common issues and their resolutions:
+Fix: Missing igbinary extension
+# Install igbinary extension using pecl
+sudo pecl install igbinary
+
+
+Fix: Missing msgpack extension
+# Install msgpack for binary serialization support
+sudo pecl install msgpack
+
+
+Fix: Missing liblz4-dev during msgpack or PHP module install
+# Install the lz4 development library
+sudo apt-get install liblz4-dev
+
+
+Fix: Missing libzstd-dev dependency (needed with lz4)
+ # Install zstd development headers
+sudo apt-get install libzstd-dev
+
+
+
+Enabling PhpRedis Extension
+# Step 1: Open the appropriate php.ini file
+# Example:
+sudo nano /etc/php/8.1/cli/php.ini
+# Or for Apache:
+sudo nano /etc/php/8.1/apache2/php.ini
+
+# Step 2: Add this line if not already present:
+extension=redis.so
+
+
+Restart Your Web Server
+# For Apache:
+sudo systemctl restart apache2
+
+# For Nginx:
+sudo systemctl restart nginx
+
+
+Once installed, verify by running:
+php -m | grep redis
+
+If "redis" appears in the output, the PhpRedis extension is active and ready.
+
+####################################################################################################################################
+Installing PhpRedis on CentOS
+
+Step 1: Install PHP and Development Tools
+# Install PHP, PEAR, and PHP development headers
+sudo yum install php php-pear php-devel -y
+
+
+Step 2: Install PhpRedis via PECL
+# Use pecl to install the PhpRedis extension
+sudo pecl install redis
+
+Possible Error: Cannot find igbinary.h
+This error indicates that the igbinary extension is missing. You can fix it with:
+# Install igbinary extension using PECL
+sudo pecl install igbinary
+
+
+Fix: Missing msgpack Extension
+# Install msgpack extension for binary serialization
+sudo pecl install msgpack
+
+
+If Msgpack Installation Fails due to Missing Libraries
+Enable the EPEL Repository (if not already enabled)
+# EPEL provides additional development libraries
+sudo yum install epel-release -y
+
+
+Install LZ4 Runtime and Development Libraries
+# Install runtime support for LZ4
+sudo yum install lz4 -y
+
+# Install development headers for LZ4
+sudo yum install lz4-devel -y
+
+
+Retry Msgpack Installation
+# Reattempt msgpack installation after installing dependencies
+sudo pecl install msgpack
+
+
+Fix: "Please Reinstall the libzstd Distribution"
+This means the libzstd-devel library is missing. Install it using:
+sudo yum install libzstd-devel -y
+
+
+Step 3: Enable the PhpRedis Extension
+Open the php.ini file (usually located at /etc/php.ini) and add the following line:
+extension=redis.so
+
+
+Step 4: Restart Your Web Server
+Depending on your web server, use one of the following:
+# For Apache:
+sudo systemctl restart httpd
+
+# For Nginx:
+sudo systemctl restart nginx
+
+
+Verify PhpRedis Installation
+Run the following command to ensure Redis is loaded:
+
+php -m | grep redis
+
+If you see redis in the output, the extension has been successfully installed.
+
+####################################################################################################################################
+Installing PhpRedis on Windows
+
+
+Step 1: Download the PhpRedis DLL
+Visit the official PECL website and download the correct version of php_redis.dll that matches:
+
+Your PHP version
+
+Your Windows architecture (x86 or x64)
+
+Your thread safety configuration (TS or NTS)
+
+
+Step 2: Move the DLL to PHP Extension Folder
+# Copy the downloaded file to:
+C:\xampp\php\ext\
+
+
+Adjust the path if you're using WAMP or a different PHP installation.
+
+
+Step 3: Enable the Redis Extension in php.ini
+Open php.ini — usually located at:
+
+C:\xampp\php\php.ini
+
+Add the following line at the end of the file:
+extension=php_redis.dll
+
+
+Step 4: Restart the Web Server
+If using XAMPP:
+
+- Open the XAMPP Control Panel
+
+- Click Stop, then Start for the Apache service
+
+If using WAMP or another server, restart the appropriate service.
+
+
+Verifying Installation
+create a test file and run the file in your browser or command line:
+
+<?php
+if (extension_loaded('redis')) {
+    echo "PhpRedis is installed and enabled!";
+} else {
+    echo "PhpRedis is not installed.";
+}
+?>
+
+Connecting to Redis Using PHP (Basic Example)
+Filename: test_php_redis.php
+Applicable On: Windows / Linux / macOS (with PhpRedis installed)
+
+
+<?php
+// Create a new Redis instance
+$redis = new Redis();
+
+// Connect to the Redis server (localhost:6379)
+$redis->connect('127.0.0.1', 6379);
+
+// Check if the connection is successful
+if ($redis->ping()) {
+    echo "Connected to Redis successfully!";
+} else {
+    echo "Failed to connect to Redis.";
+}
+?>
+
+
+
+####################################################################################################################################
+Connecting to Redis with Python
+
+Step 1: Install redis-py Library
+Terminal (Linux/macOS/WSL/Windows Command Prompt)
+
+# Install redis-py using pip (Python package manager)
+pip install redis
+
+
+Step 2: Create a Python Script to Connect to Redis
+Filename: test_python_redis.py
+Platform: Linux / macOS / Windows / WSL
+
+
+import redis
+
+# Create a Redis client instance
+client = redis.Redis(host='localhost', port=6379, db=0)
+
+# Test the connection by sending a PING command
+if client.ping():
+    print("Connected to Redis successfully!")
+else:
+    print("Failed to connect to Redis.")
+
+
+
+Execute the Script
+Run in Terminal or Command Prompt:
+
+python3 test_python_redis.py
+
+
+####################################################################################################################################
+Connecting to Redis with Lua
+
+Example: Running a Lua Script to Connect and Ping Redis
+Filename: test_lua_redis.lua
+Platform: Linux / macOS / Windows (with Lua interpreter installed)
+
+
+-- Import the redis library
+local redis = require("redis")
+
+-- Create a connection to the Redis server
+local client = redis.connect('127.0.0.1', 6379)
+
+-- Test the connection by pinging the server
+local pong = client:ping()
+
+-- Handle the response appropriately
+if ping == true then
+    print("Redis server response: PONG")
+else
+    print("Redis server response: " .. tostring(pong))
+end
+
+-- Close the connection
+client:quit()
+
+
+
+Run from terminal (Linux/macOS/WSL):
+lua test_lua_redis.lua
+
+
+- Make sure the redis-lua library is installed before running the script.
+
+You can install it using LuaRocks:
+luarocks install redis-lua
+
+If lua or luarocks is not recognized, install Lua first:
+sudo apt install lua5.3 luarocks          # Ubuntu/Debian
+brew install lua                          # macOS
+
+
+####################################################################################################################################
+Data Management Operations Using Shell Script
+
+
+Example 1: Setting and Getting Data
+Filename: test_redis_data.sh
+Platform: Linux / macOS / WSL
+
+Example 1: Setting and Getting Data
+#!/bin/bash
+# Set a key-value pair in Redis
+redis-cli SET mykey "Hello, Redis from Shell Script!"
+echo "The key 'mykey' has been set with the value: 'Hello, Redis from Shell Script!'"
+
+# Get the value of the key
+value=$(redis-cli GET mykey)
+echo "The value of 'mykey' is: $value"
+
+
+
+
+
+Example 2: Updating Data
+Filename: test_redis_data_update.sh
+Platform: Linux / macOS / WSL
+
+#!/bin/bash
+# Set a key-value pair in Redis
+redis-cli SET mykey "Hello, Redis from Shell Script!"
+echo "The key 'mykey' has been set with the value: 'Hello, Redis from Shell Script!'"
+
+# Get the value of the key
+value=$(redis-cli GET mykey)
+echo "The value of 'mykey' is: $value"
+
+
+
+Example 3: Deleting Data
+Filename: test_redis_data_delete.sh
+Platform: Linux / macOS / WSL
+
+#!/bin/bash
+# Delete a key from Redis
+redis-cli DEL mykey
+echo "The key 'mykey' has been deleted from Redis."
+
+# Attempt to retrieve the deleted key
+deleted_value=$(redis-cli GET mykey)
+if [ -z "$deleted_value" ]; then
+    echo "The key 'mykey' no longer exists in Redis."
+else
+    echo "The value of 'mykey' is: $deleted_value"
+fi
+
+
+Example 4: Combining Operations in a Single Script
+Filename: test_redis_batch.sh
+Platform: Linux / macOS / WSL
+
+#!/bin/bash
+# Set multiple keys
+redis-cli SET key1 "Value 1"
+redis-cli SET key2 "Value 2"
+redis-cli SET key3 "Value 3"
+echo "Keys 'key1', 'key2', and 'key3' have been set."
+
+# Retrieve all values
+value1=$(redis-cli GET key1)
+value2=$(redis-cli GET key2)
+value3=$(redis-cli GET key3)
+echo "The value of 'key1' is: $value1"
+echo "The value of 'key2' is: $value2"
+echo "The value of 'key3' is: $value3"
+
+# Delete all keys
+redis-cli DEL key1 key2 key3
+echo "Keys 'key1', 'key2', and 'key3' have been deleted."
+
+
+
+
+####################################################################################################################################
+Data Management Operations Using PHP
+
+Example 1: Setting and Retrieving Data
+Filename: test_redis.php
+Platform: PHP CLI / Apache / Nginx on Windows, Linux, or macOS
+
+
+<?php
+// Create Redis connection
+$redis = new Redis();
+$redis->connect('127.0.0.1', 6379);
+
+// Set a key-value pair in Redis
+$redis->set("greeting", "Hello, Redis from PHP!");
+echo "The key 'greeting' has been set with the value: 'Hello, Redis from PHP!'<br>";
+
+// Retrieve the value of the key
+$value = $redis->get("greeting");
+echo "The value of 'greeting' is: $value<br>";
+?>
+
+
+
+
+Example 2: Updating Data
+Filename: test_redis_update.php
+
+<?php
+// Create Redis connection
+$redis = new Redis();
+$redis->connect('127.0.0.1', 6379);
+
+// Update the value of an existing key
+$redis->set("greeting", "Updated greeting from PHP!");
+echo "The key 'greeting' has been updated with the new value: 'Updated greeting from PHP!'<br>";
+
+// Retrieve the updated value
+$updatedValue = $redis->get("greeting");
+echo "The updated value of 'greeting' is $updatedValue<br>";
+?>
+
+
+
+Example 3: Deleting Data
+Filename: test_redis_delete.php
+
+
+<?php
+// Create Redis connection
+$redis = new Redis();
+$redis->connect('127.0.0.1', 6379);
+
+// Delete a key from Redis
+$redis->del("greeting");
+echo "The key 'greeting' has been deleted from Redis.<br>";
+
+// Attempt to retrieve the deleted key
+$deletedValue = $redis->get("greeting");
+if ($deletedValue === false) {
+    echo "The key 'greeting' no longer exists in Redis.<br>";
+} else {
+    echo "The value of 'greeting' is: $deletedValue<br>";
+}
+?>
+
+
+
+
+Example 4: Managing Multiple Keys
+Filename: test_redis_multiplekeys.php
+
+<?php
+// Create Redis connection
+$redis = new Redis();
+$redis->connect('127.0.0.1', 6379);
+
+// Set multiple keys
+$redis->set("user:1", "Alice");
+$redis->set("user:2", "Bob");
+$redis->set("user:3", "Charlie");
+echo "Multiple keys have been set: 'user:1', 'user:2', 'user:3'<br>";
+
+// Retrieve and display all values
+echo "The value of 'user:1' is: ". $redis->get("user:1") . "<br>";
+echo "The value of 'user:2' is: ". $redis->get("user:2") . "<br>";
+echo "The value of 'user:3' is: ". $redis->get("user:3") . "<br>";
+
+// Delete all keys
+$redis->del("user:1", "user:2", "user:3");
+echo "Keys 'user:1', 'user:2', and 'user:3' have been deleted.<br>";
+?>
+
+
+####################################################################################################################################
+Data Management Operations Using Python
+
+Example 1: Setting and Retrieving Data
+Filename: test_redis_data.py
+Platform: Python 3.x with redis package installed (pip install redis)
+
+import redis
+
+# Create a Redis client instance
+client = redis.Redis(host='localhost', port=6379, db=0)
+
+# Set a key-value pair in Redis
+client.set("greeting", "Hello, Redis from Python!")
+print("The key 'greeting' has been set with the value: 'Hello, Redis from Python!'")
+
+# Retrieve the value of the key
+value = client.get("greeting").decode("utf-8")
+print(f"The value of 'greeting' is: {value}")
+
+
+
+Example 2: Updating Data
+Filename: test_redis_update.py
+
+import redis
+
+# Create a Redis client instance
+client = redis.Redis(host='localhost', port=6379, db=0)
+
+# Update the value of an existing key
+client.set("greeting", "Updated greeting from Python!")
+print("The key 'greeting' has been updated with the new value: 'Updated greeting from Python!'")
+
+# Verify the update
+updated_value = client.get("greeting").decode("utf-8")
+print(f"The updated value of 'greeting' is: {updated_value}")
+
+
+
+
+Example 3: Deleting Data
+Filename: test_redis_delete.py
+
+
+import redis
+
+# Create a Redis client instance
+client = redis.Redis(host='localhost', port=6379, db=0)
+
+# Delete a key from Redis
+client.delete("greeting")
+print("The key 'greeting' has been deleted from Redis.")
+
+# Attempt to retrieve the deleted key
+deleted_value = client.get("greeting")
+if deleted_value is None:
+    print("The key 'greeting' no longer exists in Redis.")
+else:
+    print(f"The value of 'greeting' is: {deleted_value.decode('utf-8')}")
+
+
+
+Example 4: Managing Multiple Keys
+Filename: test_redis_multiple_keys.py
+
+import redis
+
+# Create a Redis client instance
+client = redis.Redis(host='localhost', port=6379, db=0)
+
+# Set multiple keys
+client.set("user:1", "Alice")
+client.set("user:2", "Bob")
+client.set("user:3", "Charlie")
+print("Keys 'user:1', 'user:2', and 'user:3' have been set.")
+
+# Retrieve and display all values
+print(f"The value of 'user:1' is: {client.get('user:1').decode('utf-8')}")
+print(f"The value of 'user:2' is: {client.get('user:2').decode('utf-8')}")
+print(f"The value of 'user:3' is: {client.get('user:3').decode('utf-8')}")
+
+# Delete all keys
+client.delete("user:1", "user:2", "user:3")
+print("Keys 'user:1', 'user:2', and 'user:3' have been deleted.")
+
+
+Notes for Readers
+Ensure Redis is running locally (localhost) on port 6379.
+
+Install the required Python package using:
+pip install redis
+
+
+Run the scripts using:
+python3 filename.py
+
+
+####################################################################################################################################
+Data Management Operations Using Lua
+
+Example 1: Setting and Getting Data
+Filename: lua_set_get.lua
+
+
+-- Import the Redis library
+local redis = require("redis")
+
+-- Create a connection to the Redis server
+local client = redis.connect('127.0.0.1', 6379)
+
+-- Set a key-value pair in Redis
+local key = "mykey"
+local value = "Hello, Redis from Lua!"
+local set_result = client:set(key, value)
+print("SET result:", set_result)
+
+-- Get the value of the key from Redis
+local get_result = client:get(key)
+print("GET result:", get_result)
+
+
+
+
+Example 2: Updating Data
+Filename: lua_update_data.lua
+
+-- Import the Redis library
+local redis = require("redis")
+
+-- Create a connection to the Redis server
+local client = redis.connect('127.0.0.1', 6379)
+
+-- Update the value of the key
+print("Updating the value for 'mykey'...")
+local update_result = client:set("mykey", "Updated value from Lua")
+print("SET result:", update_result)
+
+-- Retrieve and display the updated value
+local updated_value = client:get("mykey")
+print("Updated value for 'mykey':", updated_value)
+
+
+
+
+Example 3: Deleting Data
+Filename: lua_delete_data.lua
+
+
+-- Import the Redis library
+local redis = require("redis")
+
+-- Create a connection to the Redis server
+local client = redis.connect('127.0.0.1', 6379)
+
+-- Delete the key
+print("Deleting the key 'mykey' from Redis...")
+local delete_result = client:del("mykey")
+print("DEL result:", delete_result)
+
+-- Check if the key still exists
+local exists = client:exists("mykey")
+if not exists then
+    print("The key 'mykey' has been successfully deleted.")
+else
+    print("The key 'mykey' still exists.")
+end
+
+
+
+Example 4: Conditional Data Management
+Filename: lua_conditional_set.lua
+
+
+-- Import the Redis library
+local redis = require("redis")
+
+-- Create a connection to the Redis server
+local client = redis.connect('127.0.0.1', 6379)
+
+-- Specify the key and the new value
+local key = "mykey"
+local new_value = "New value if key exists"
+
+-- Check if the key exists
+local exists = client:exists(key)
+
+-- Update the value if the key exists
+if exists then
+    print("The key '" .. key .. "' exists. Updating its value...")
+    local result = client:set(key, new_value)
+    print("Update result:", result)
+else
+    print("The key '" .. key .. "' does not exist.")
+end
+
+
+
+Example 5: Incrementing a Value
+Filename: lua_increment_value.lua
+
+-- Import the Redis library
+local redis = require("redis")
+
+-- Create a connection to the Redis server
+local client = redis.connect('127.0.0.1', 6379)
+
+-- Specify the key and the increment value
+local key = "counter"
+local increment = 10
+
+-- Increment the value in Redis
+local new_value = client:incrby(key, increment)
+
+-- Display the new value
+print("The new value of '" .. key .. "' after incrementing by " .. increment .. " is: " .. new_value)
+
+
+Run each script using the Lua interpreter:
+lua script_name.lua
+
+
+Example:
+lua lua_set_get.lua
+
+
+
+

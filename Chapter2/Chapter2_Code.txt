@@ -1,0 +1,58 @@
+Chapter 2 
+
+Below are representative Redis commands categorized by data type. These will be used in later chapters with executable examples.
+
+
+
+# -- Set Commands --
+SADD myset "apple"
+SREM myset "apple"
+SISMEMBER myset "apple"
+SINTER set1 set2
+SCARD myset
+SMEMBERS myset
+
+# -- Sorted Set Commands --
+ZADD scores 100 "player1"
+ZRANGE scores 0 -1
+ZRANK scores "player1"
+ZREVRANK scores "player1"
+
+# -- List Commands --
+LPUSH mylist "task1"
+RPUSH mylist "task2"
+LPOP mylist
+RPOP mylist
+LLEN mylist
+LMOVE list1 list2 LEFT RIGHT
+LTRIM mylist 0 4
+
+# -- Hash Commands --
+HSET user:1001 name "Alice"
+HGET user:1001 name
+HMGET user:1001 name age
+HINCRBY user:1001 visits 1
+
+# -- Bitmap Commands --
+SETBIT user_flags 7 1
+GETBIT user_flags 7
+BITOP AND result key1 key2
+
+# -- Bitfield Commands --
+BITFIELD mybits SET i8 100 1
+BITFIELD_RO mybits GET i8 100
+
+# -- HyperLogLog Commands --
+PFADD hll "user1"
+PFCOUNT hll
+PFMERGE hll_merged hll1 hll2
+
+# -- Geospatial Commands --
+GEOADD places 13.361389 38.115556 "Palermo"
+GEOSEARCH places FROMLONLAT 13.36 38.11 BYRADIUS 100 km
+
+# -- Stream Commands --
+XADD mystream * sensor-id 1234 temp 20.5
+XREAD COUNT 2 STREAMS mystream 0
+XRANGE mystream - +
+XLEN mystream

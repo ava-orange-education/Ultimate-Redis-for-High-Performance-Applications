@@ -1,0 +1,274 @@
+Chapter 8 
+
+
+Real-Time Monitoring of Redis Replication
+
+# Run the following command from any Redis instance to view replication status
+redis-cli INFO replication
+
+
+# Sample output from a replica instance might look like:
+# role:slave
+# master_host:127.0.0.1
+# master_port:6379
+# master_link_status:up
+# master_last_io_seconds_ago:2
+# slave_repl_offset:124891
+
+
+# Sample output from the master instance:
+# role:master
+# connected_slaves:1
+# slave0:ip=127.0.0.1,port=6380,state=online,offset=124891,lag=0
+
+
+Setting Up a Basic Master–Replica Configuration (Localhost – Linux/macOS)
+
+Step 1: Launch Redis Master (Port 6379)
+# Assuming Redis is already running on port 6379 as the master instance.
+# This will be your primary Redis server that accepts writes.
+# No additional setup required here.
+
+
+Step 2: Launch Redis Replica on a Different Port
+# Open a new terminal and start a second Redis instance on port 6380
+redis-server --port 6380
+
+
+
+Step 3: Configure the Replica Using CLI
+# Connect to the second Redis instance (replica) on port 6380
+redis-cli -p 6380
+
+# Inside the redis-cli, make this instance a replica of the master
+REPLICAOF 127.0.0.1 6379
+
+
+
+Step 4: Verify Replication
+# From the master terminal (port 6379), set a key
+redis-cli -p 6379 SET user:1001 "Karnish"
+
+# From the replica terminal (port 6380), retrieve the same key
+redis-cli -p 6380 GET user:1001
+
+# Expected output
+# "Karnish"
+
+Congratulations! You've successfully set up a Redis master-replica configuration on your local machine. Any writes made to the master are now automatically replicated to the replica.
+
+
+Step 5: Check the Role of Each Node
+
+# Run the following command on the master to check its replication role
+redis-cli INFO replication
+
+# Run the following command on the replica (port 6380)
+redis-cli -p 6380 INFO replication
+
+# This will confirm whether the replica is correctly connected to the master.
+
+
+Attempting Writes on the Replica
+# Try writing data to the replica to confirm it is read-only by default
+redis-cli -p 6380
+
+# Inside the redis-cli
+SET user:1002 "test"
+
+# You should get an error like:
+# (error) READONLY You can't write against a read-only replica.
+
+
+
+Disconnecting the Replica from the Master
+# Run the following command inside the replica's redis-cli to promote it to master
+redis-cli -p 6380
+
+# Inside redis-cli
+REPLICAOF NO ONE
+
+# This command breaks the replication link and makes the replica operate as a standalone master.
+
+
+
+Replication Configuration in redis.conf
+If you prefer configuring replication via configuration files rather than the CLI:
+
+# Open the redis.conf file of the replica node using your preferred editor
+nano /path/to/replica/redis.conf
+
+# Add or modify the following directive:
+replicaof 127.0.0.1 6379
+
+# Save and restart the replica server for the changes to take effect
+redis-server /path/to/replica/redis.conf
+
+
+Where to Find redis.conf
+The redis.conf file contains all the configuration directives for running Redis. Its location depends on how Redis was installed on your system:
+
+# Common Locations:
+
+# On most Linux systems (using apt or yum)
+# Example: Ubuntu or CentOS
+/etc/redis/redis.conf
+
+# On macOS (installed via Homebrew)
+/usr/local/etc/redis.conf
+
+# If you're not sure where it is, use this command to find the path dynamically:
+redis-cli INFO | grep config_file
+
+# This will return something like:
+# config_file:/usr/local/etc/redis.conf
+
+
+
+If You Downloaded and Compiled Redis Manually
+# In this case, redis.conf is usually in the source folder you extracted
+# For example:
+~/redis-stable/redis.conf
+
+
+
+Customizing Configuration for New Redis Instance (e.g., a replica on port 6380)
+# Copy the default configuration file to a new one
+cp redis.conf redis-6380.conf
+
+# Edit the new configuration file using your preferred editor
+nano redis-6380.conf
+
+# Change the port number and add replicaof directive
+# Example:
+port 6380
+replicaof 127.0.0.1 6379
+
+# Start a new Redis instance using the custom configuration
+redis-server redis-6380.conf
+
+
+ Tip: Always use different ports and data directories when running multiple Redis instances on the same system to avoid conflicts.
+
+
+Setting Up the Replica in redis.conf
+Let’s assume you’re setting up a Redis replica that connects to a master running on 127.0.0.1:6379.
+
+# Step 1: Edit your replica's config file (redis-6380.conf)
+nano redis-6380.conf
+
+Add or ensure the following lines are present:
+# Tell Redis this is a replica and specify the master’s address and port
+replicaof 127.0.0.1 6379
+
+# Run this instance on a different port than the master
+port 6380
+
+Recommended Replication Settings
+You can fine-tune your replica for reliability and performance by adding the following options to your redis-6380.conf:
+
+# Required: Define the master to replicate
+replicaof 127.0.0.1 6379
+
+# Prevent accidental writes on replica (default is yes — keep it that way)
+replica-read-only yes
+
+# Enable diskless replication for better performance
+repl-diskless-sync yes
+
+# ⏱Delay sync to allow more replicas to join before replication begins
+repl-diskless-sync-delay 5
+
+# Timeout for replication communication in seconds
+repl-timeout 60
+
+# Ensure minimum replicas are in sync before accepting writes on master
+min-replicas-to-write 1
+min-replicas-max-lag 10
+
+
+Starting Redis with the Custom Replica Config
+# Start the replica instance using the modified config
+redis-server redis-6380.conf
+
+
+Verifying Replica Connection to Master
+# Run this command to check replication status from the replica
+redis-cli -p 6380 INFO replication
+
+
+Look for the following output in the response:
+role:slave
+master_link_status:up
+
+
+Verifying Replication Status
+
+# Use the INFO replication command to check replication status
+# On the master (port 6379):
+redis-cli -p 6379 INFO replication
+
+# On the replica (port 6380):
+redis-cli -p 6380 INFO replication
+
+
+
+Real-World Example: Replication in Action
+
+# Step 1: Start the replica (if not already running)
+redis-server --port 6380
+
+# Step 2: Connect to replica and initiate replication
+redis-cli -p 6380
+> REPLICAOF 127.0.0.1 6379
+
+# Step 3: Set a key on master while replication is syncing
+redis-cli -p 6379
+> SET user:1005 "user_replication"
+
+
+Redis will buffer this SET command and send it to the replica after the initial RDB snapshot is loaded. Once complete, the replica will have all data from the master.
+
+
+Manual Failover: Promote Replica to Master
+Let’s simulate a failover by making the replica independent:
+
+# Step 1: Stop the Redis master (simulate crash)
+# This will stop the Redis process on port 6379
+kill $(lsof -t -i:6379)
+
+# Step 2: Verify replica status
+redis-cli -p 6380
+> INFO replication
+# You should see:
+# role:slave
+# master_link_status:down
+
+# Step 3: Promote replica to standalone master
+redis-cli -p 6380
+> REPLICAOF NO ONE
+
+
+# Step 4: Confirm that the replica is now acting as a master
+redis-cli -p 6380
+> INFO replication
+# You should see:
+# role:master
+
+The replica is now promoted and can accept writes. Point your application to port 6380.
+
+Reconnecting the Old Master as a Replica
+
+# After the old master is restarted, reconfigure it to become a replica of the new master (port 6380)
+redis-cli -p 6379
+> REPLICAOF 127.0.0.1 6380
+
+This command tells the restarted instance on port 6379 to sync with the new master at port 6380.
+
+
+Result: Healing the Redis Replication Topology
+At this point:
+6380 is the new master, accepting reads and writes.
+6379 is now a replica, catching up with any changes made while it was offline.
+
+

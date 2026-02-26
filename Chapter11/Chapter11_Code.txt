@@ -1,0 +1,447 @@
+Chapter11_Code
+
+## Checking if Redis is Running and Listening on the Expected Port
+
+
+# Linux/macOS: Check if Redis server is running
+ps aux | grep redis-server
+
+
+
+# If Redis is not running, start it using the configuration file
+# Modify the path if your redis.conf is located elsewhere
+
+# Linux (system installation)
+redis-server /etc/redis/redis.conf
+
+# macOS (Homebrew installation, or manual)
+redis-server /usr/local/etc/redis.conf
+
+
+# Connecting to Redis Using redis-cli
+
+# Default connection (localhost:6379)
+redis-cli -h 127.0.0.1 -p 6379
+
+# Custom port connection (e.g., if Redis runs on 6380)
+redis-cli -h 127.0.0.1 -p 6380
+
+
+
+# Example of "Connection Refused" Error
+
+# If Redis is not running or not listening on the given port, you may see:
+# Could not connect to Redis at 127.0.0.1:6379: Connection refused
+
+#Fixing Bind Configuration (Editing redis.conf)
+
+# Inside redis.conf
+# Allow Redis to accept connections only from localhost (safe default)
+bind 127.0.0.1
+
+# If remote access is needed (be cautious!):
+bind 0.0.0.0
+protected-mode yes
+
+# Remember to restart Redis after changes:
+# Linux
+sudo systemctl restart redis
+
+# macOS (manual start)
+redis-server /usr/local/etc/redis.conf
+
+#  Authentication: Fixing NOAUTH Error
+# Connect using redis-cli and then authenticate
+redis-cli
+> AUTH yourpassword
+
+# OR pass the password directly
+redis-cli -a yourpassword
+
+# In redis.conf to enforce authentication
+requirepass yourpassword
+
+
+
+# Read-Only Error on Replica Node
+# This error occurs when writing to a replica:
+# (error) READONLY You can't write against a read-only replica.
+
+# Solution: Either promote it to master or write to the actual master
+# To promote replica to master:
+redis-cli -p 6380
+> REPLICAOF NO ONE
+
+
+
+#Testing Connectivity Using telnet or nc (netcat)
+
+# Linux: Test port availability using telnet
+telnet 127.0.0.1 6379
+
+# macOS: Use netcat as telnet alternative
+nc -vz 127.0.0.1 6379
+
+
+# Check Redis Availability Using redis-cli
+# Ping the server
+redis-cli ping
+
+# Expected Output:
+# PONG
+
+
+# Fixing Remote Connection Issues
+# Common error:
+# Could not connect to Redis at <IP>:6379: Connection timed out
+
+# Verify the Redis config allows external connections
+# In redis.conf:
+bind 0.0.0.0
+protected-mode yes
+requirepass MyStr0ngP@ssw0rd
+
+
+# Restart Redis to apply changes
+# Linux
+sudo systemctl restart redis
+
+
+# Also ensure the firewall allows port 6379
+# Example: open port on Linux using ufw
+sudo ufw allow 6379
+
+
+# On cloud platforms (e.g., AWS, Azure), update the security group or firewall rules to allow TCP inbound on port 6379
+
+
+## General Redis Stats (Commands, Hits, Misses, Ops Per Second)
+
+# Get operational stats from Redis
+redis-cli INFO stats
+
+# Sample output fields to observe:
+# instantaneous_ops_per_sec:12859
+# total_commands_processed:1405063
+# keyspace_hits:204302
+# keyspace_misses:21489
+
+
+
+# Check Redis Memory Usage
+# Memory metrics including usage, fragmentation, evictions
+redis-cli INFO memory
+
+# Important fields to monitor:
+# used_memory: Current memory usage
+# maxmemory: Memory limit (if set)
+# evicted_keys: Number of keys evicted due to memory pressure
+# mem_fragmentation_ratio: Ratio > 1.0 might indicate memory waste
+
+
+
+# Check CPU Usage
+# CPU time spent in Redis process
+redis-cli INFO cpu
+
+
+# Check Latency Stats
+# High-level latency stats
+redis-cli INFO latency
+
+# Set Memory Limits and Eviction Policy (redis.conf)
+# Add the following to redis.conf or set at runtime using CONFIG SET
+
+# Limit total Redis memory usage
+maxmemory 2gb
+
+# Eviction policy when limit is hit
+maxmemory-policy allkeys-lru
+
+# Restart Redis to apply redis.conf changes
+# Linux:
+sudo systemctl restart redis
+
+# macOS (manual):
+redis-server /usr/local/etc/redis.conf
+
+
+# Find Large Keys (Memory-Hungry Keys)
+# Find biggest keys by memory usage (approximation)
+redis-cli --bigkeys
+
+# Better alternative to focus on memory only
+redis-cli --memkeys
+
+
+#  Detecting Slow Commands Using SLOWLOG
+# Log all commands slower than 10ms
+redis-cli CONFIG SET slowlog-log-slower-than 10000
+
+# Retrieve recent slow commands
+redis-cli SLOWLOG GET
+
+# Sample output will include command type and execution duration:
+# 1) 1) (integer) 157
+#    2) (integer) 1692754085
+#    3) (integer) 22052           <-- duration in microseconds (22ms)
+#    4) 1) "ZRANGE"
+#       2) "leaderboard"
+#       3) "0"
+#       4) "-1"
+
+
+
+# Network Latency Diagnosis
+# Measure basic latency in microseconds
+redis-cli --latency
+
+# Get latency distribution (for longer runs)
+redis-cli --latency-dist
+
+
+# Detecting Data Eviction (Memory Pressure)
+# Redis evicts keys when memory is exhausted (based on policy)
+redis-cli INFO stats
+
+# Look for:
+# evicted_keys:4238  ← This number should not increase rapidly
+
+
+
+
+# Data Integrity and Consistency Issues
+# Step 1: Start Redis with RDB only (default configuration)
+# This saves a snapshot every 900 seconds if at least 1 key changed
+redis-server --save 900 1 &
+
+
+# Step 2: Set a key (simulate normal write)
+redis-cli set crash_test "important_value"
+
+
+# Step 3: Simulate a crash (force-kill Redis)
+pkill -9 redis-server
+
+
+# Step 4: Restart Redis and check if the key still exists
+redis-server --save 900 1 &
+
+# Then check:
+redis-cli get crash_test
+# May return (nil) if data wasn't saved before the crash
+
+Solution: Enable AOF for Safer Writes
+# Edit redis.conf or set via CLI to enable AOF
+appendonly yes
+appendfsync everysec
+
+# Optionally, compact the AOF file to reduce disk usage
+redis-cli BGREWRITEAOF
+
+
+
+Risk: Replication Lag
+# Step 1: On the replica node
+redis-cli -p 6380 INFO replication
+
+# Observe:
+# master_link_status:up
+# master_last_io_seconds_ago: 3
+# slave_repl_offset: 9860
+
+
+# Step 2: On the master node
+redis-cli -p 6379 INFO replication
+
+# Compare:
+# master_repl_offset should be close to slave_repl_offset
+# A large gap means lag
+
+
+Solution:
+Monitor master_last_io_seconds_ago on replicas
+Avoid read-heavy workloads on replicas during failover
+Optimize network and disk I/O on replicas
+
+
+Risk: Writes to Replica Are Lost After Resync
+
+# Step 1: Connect to the replica and write accidentally
+redis-cli -p 6380 set accidental_write "oops"
+
+
+# Step 2: Restart replica to trigger sync
+redis-cli -p 6380 SLAVEOF 127.0.0.1 6379
+
+
+
+# Step 3: Check the key
+redis-cli -p 6380 get accidental_write
+# Expected result: (nil)
+
+
+
+# Step 4: Enforce read-only mode on replicas (recommended)
+redis-cli -p 6380 CONFIG SET replica-read-only yes
+
+
+
+Risk: Lua Script Overwriting or Deleting Data
+
+Problematic Script:
+-- script.lua (destructive example)
+redis.call("del", KEYS[1])
+redis.call("set", KEYS[1], ARGV[1])
+
+
+
+# Run it with EVAL
+redis-cli EVAL "$(cat script.lua)" 1 key1 value1
+# If SET fails, DEL has already deleted the key
+
+
+Safer Version With Type Check
+-- script.lua (safe version)
+if redis.call("type", KEYS[1]).ok == "string" then
+  return redis.call("set", KEYS[1], ARGV[1])
+else
+  return "Type mismatch!"
+end
+
+
+# Execute the safe script
+redis-cli EVAL "$(cat script.lua)" 1 key1 value1
+
+
+
+Check Redis Log Output
+
+# Step 1: Check where Redis is logging (from redis.conf)
+# Open redis.conf and look for the following:
+logfile /var/log/redis/redis-server.log
+loglevel notice
+
+
+# Step 2: Tail the Redis log in real-time (Linux/macOS)
+sudo tail -f /var/log/redis/redis-server.log
+
+
+# Step 3: Temporarily increase log verbosity (for debugging)
+redis-cli CONFIG SET loglevel debug
+
+
+
+View Runtime Metrics with INFO
+
+# Show all Redis metrics
+redis-cli INFO
+
+
+# Check only memory usage
+redis-cli INFO memory
+
+# Key fields to look for:
+# used_memory_human:12.78M
+# mem_fragmentation_ratio:1.05
+
+
+
+# View command usage statistics
+redis-cli INFO commandstats
+
+# Sample output:
+# cmdstat_get:calls=134500,usec=1839400,usec_per_call=13.7
+# cmdstat_set:calls=56700,usec=1340000,usec_per_call=23.6
+
+
+
+
+# Check replication health
+redis-cli INFO replication
+
+# Look for:
+# role: master or slave
+# connected_slaves: expected number
+# master_link_status: up
+
+
+
+
+Analyze Slow Queries with SLOWLOG
+
+
+# View the 5 most recent slow commands
+redis-cli SLOWLOG get 5
+
+
+# Set threshold for what counts as a "slow" command (1000µs = 1ms)
+redis-cli CONFIG SET slowlog-log-slower-than 1000
+
+# Limit total slowlog size
+redis-cli CONFIG SET slowlog-max-len 128
+
+
+
+Live Command Monitoring (Only for Troubleshooting)
+
+# Monitor all incoming commands in real time
+redis-cli monitor
+
+# Sample output:
+# "127.0.0.1:54321" "SET" "user:1001" "Karnish"
+
+
+
+Secure Redis Setup
+# Bind Redis to localhost only (in redis.conf)
+bind 127.0.0.1
+
+
+# Set a strong password (in redis.conf)
+requirepass StrongRedisP@ssw0rd
+
+
+# Sample ACL setup (Redis 6.0+)
+redis-cli ACL SETUSER readonly on >readonly_pass ~* +get +info
+
+
+
+Set Timeouts and Limits
+
+# Set TTL for a key (600 seconds)
+redis-cli SET user:1001 "Karnish" EX 600
+
+
+
+# Set a memory limit and eviction policy in redis.conf
+maxmemory 2gb
+maxmemory-policy allkeys-lru
+
+
+
+# Enforce replica read-only safety (from replica node)
+redis-cli CONFIG SET replica-read-only yes
+
+
+
+Schedule Redis Health Checks via cron
+# Example cron job entries (Linux/macOS)
+# Run every 15 minutes to log replication and slow queries
+
+*/15 * * * * redis-cli INFO replication >> /var/log/redis/replication_check.log
+*/15 * * * * redis-cli SLOWLOG get 5 >> /var/log/redis/slowlog_check.log
+
+
+
+Test Config Changes Before Production
+# Test Redis memory availability (2GB recommended)
+redis-server /etc/redis/redis.conf --test-memory 2048
+
+
+
+Use Namespacing for Better Key Management
+# Examples of structured keys
+redis-cli SET user:123:name "Karnish"
+redis-cli SET product:456:price "999"
+redis-cli SET session:token:abcd1234 "active"

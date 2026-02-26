@@ -1,0 +1,17 @@
+Chapter 1 
+
+
+Libraries for Redis Integration.
+While this chapter doesn’t include executable code, it’s helpful to be aware of the most commonly used libraries for interacting with Redis across popular programming languages. These libraries will be referenced in later chapters, where we demonstrate practical examples.
+
+# -- libraries for interacting with Redis--
+Python:         redis-py – A widely used Redis client library for Python.
+
+JavaScript:     ioredis and node-redis – Both are popular options for Node.js applications.
+
+Java:           Jedis and Lettuce – Feature-rich clients used in enterprise and reactive Java applications.
+
+PHP:            phpredis – A robust, C-based extension for interacting with Redis efficiently.
+
+We will be using these libraries in upcoming chapters to illustrate how Redis can be integrated into real-world applications.
+
